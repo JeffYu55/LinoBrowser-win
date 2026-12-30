@@ -1,4 +1,4 @@
-import type { BrowserShellState, SpaceItem, TabItem } from "./types.ts";
+import type { BrowserShellState, SpaceHotEvent, SpaceItem, TabItem } from "./types.ts";
 
 export type ShellAction =
   | { type: "switchSpace"; spaceId: string }
@@ -12,7 +12,9 @@ export type ShellAction =
   | { type: "setSettings"; open: boolean; section?: BrowserShellState["activeSettingsSection"] }
   | { type: "updateSpaceEnv"; spaceId: string; env: SpaceItem["env"] }
   | { type: "rotateSpaceFpSeed"; spaceId: string; newSeedHex: string }
-  | { type: "addSpace"; space: SpaceItem };
+  | { type: "addSpace"; space: SpaceItem }
+  | { type: "deleteSpace"; spaceId: string }
+  | { type: "applySpaceHotEvent"; event: SpaceHotEvent };
 
 export function createInitialState(): BrowserShellState {
   const defaultSpaceId = "00000000-0000-4000-8000-000000000001";
@@ -188,13 +190,59 @@ export function shellReducer(state: BrowserShellState, action: ShellAction): Bro
             : s
         ),
       };
-    case "addSpace":
+    case "addSpace": {
+      const exists = state.spaces.some((s) => s.id === action.space.id);
+      const nextSpaces = exists
+        ? state.spaces.map((s) => (s.id === action.space.id ? action.space : s))
+        : [...state.spaces, action.space];
       return {
         ...state,
-        spaces: [...state.spaces, action.space],
+        spaces: nextSpaces,
         activeSpaceId: action.space.id,
-        activeTabId: null,
+        activeTabId: state.tabs.find((t) => t.spaceId === action.space.id)?.id ?? null,
         splitTabId: null,
       };
+    }
+    case "deleteSpace": {
+      const remainingSpaces = state.spaces.filter((s) => s.id !== action.spaceId);
+      const nextSpaces =
+        remainingSpaces.length > 0
+          ? remainingSpaces
+          : [createInitialState().spaces[0]];
+      const nextTabs = state.tabs.filter((t) => t.spaceId !== action.spaceId);
+      const nextFolders = state.folders.filter((f) => f.spaceId !== action.spaceId);
+      const wasActive = state.activeSpaceId === action.spaceId;
+      const nextActiveSpaceId = wasActive ? nextSpaces[0].id : state.activeSpaceId;
+      const nextActiveTabId = wasActive
+        ? nextTabs.find((t) => t.spaceId === nextActiveSpaceId)?.id ?? null
+        : state.activeTabId;
+      const splitRemoved =
+        state.splitTabId !== null && !nextTabs.some((t) => t.id === state.splitTabId);
+      return {
+        ...state,
+        spaces: nextSpaces,
+        tabs: nextTabs,
+        folders: nextFolders,
+        activeSpaceId: nextActiveSpaceId,
+        activeTabId: nextActiveTabId,
+        splitTabId: splitRemoved ? null : state.splitTabId,
+      };
+    }
+    case "applySpaceHotEvent": {
+      const ev = action.event;
+      if (ev.type === "created") {
+        return shellReducer(state, { type: "addSpace", space: ev.space });
+      }
+      if (ev.type === "updated") {
+        const exists = state.spaces.some((s) => s.id === ev.space.id);
+        return {
+          ...state,
+          spaces: exists
+            ? state.spaces.map((s) => (s.id === ev.space.id ? ev.space : s))
+            : [...state.spaces, ev.space],
+        };
+      }
+      return shellReducer(state, { type: "deleteSpace", spaceId: ev.spaceId });
+    }
   }
 }

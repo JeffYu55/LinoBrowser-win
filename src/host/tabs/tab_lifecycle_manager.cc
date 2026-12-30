@@ -38,6 +38,31 @@ void TabLifecycleManager::DiscardTab(const std::string& tab_id) {
   it->second.state = TabFreezeState::Discarded;
 }
 
+size_t TabLifecycleManager::CloseAllTabsInSpace(const std::string& space_id) {
+  size_t closed = 0;
+  for (auto it = tabs_.begin(); it != tabs_.end();) {
+    if (it->second.space_id == space_id) {
+      if (it->second.browser) {
+        it->second.browser->GetHost()->CloseBrowser(true);
+        it->second.browser.reset();
+      }
+      it = tabs_.erase(it);
+      ++closed;
+    } else {
+      ++it;
+    }
+  }
+  return closed;
+}
+
+size_t TabLifecycleManager::TabCountInSpace(const std::string& space_id) const {
+  size_t count = 0;
+  for (const auto& [_, tab] : tabs_) {
+    if (tab.space_id == space_id) ++count;
+  }
+  return count;
+}
+
 void TabLifecycleManager::SweepIdleTabs(
     std::chrono::seconds normal_idle_limit,
     std::chrono::seconds pinned_idle_limit) {

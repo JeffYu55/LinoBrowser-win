@@ -1,6 +1,10 @@
 #include "space/space_context_manager.h"
 
+#include <chrono>
+#include <thread>
+
 #include "bridge/lino_core_ffi.h"
+#include "tabs/tab_lifecycle_manager.h"
 
 namespace lino {
 
@@ -16,10 +20,33 @@ struct OwnedCString {
   OwnedCString& operator=(const OwnedCString&) = delete;
 };
 
+bool PurgeDirectoryWithRetry(const std::filesystem::path& dir) {
+  if (dir.empty()) return false;
+  std::error_code ec;
+  if (!std::filesystem::exists(dir, ec)) return true;
+
+  // On Windows, Chromium renderer/cache handles may take a few milliseconds to release
+  // after CefBrowserHost::CloseBrowser(true). Retry cleanly up to 5 times.
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    ec.clear();
+    std::filesystem::remove_all(dir, ec);
+    if (!ec && !std::filesystem::exists(dir, ec)) {
+      return true;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+  }
+  return false;
+}
+
 }  // namespace
 
 SpaceContextManager::SpaceContextManager(std::filesystem::path spaces_root_dir)
     : spaces_root_dir_(std::move(spaces_root_dir)) {}
+
+void SpaceContextManager::SetHotEventCallback(HotEventCallback cb) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  hot_event_cb_ = std::move(cb);
+}
 
 CefRefPtr<CefRequestContext> SpaceContextManager::GetOrCreateSpaceContext(
     const std::string& space_id,
@@ -47,7 +74,6 @@ CefRefPtr<CefRequestContext> SpaceContextManager::GetOrCreateSpaceContext(
     settings.cache_path = runtime.profile_dir.string();
     settings.persist_session_cookies = true;
   } else {
-    // Empty cache_path creates a pure in-memory isolated profile for ephemeral Spaces.
     settings.cache_path = "";
     settings.persist_session_cookies = false;
   }
@@ -60,21 +86,94 @@ CefRefPtr<CefRequestContext> SpaceContextManager::GetOrCreateSpaceContext(
   return inserted->second.request_context;
 }
 
+CefRefPtr<CefRequestContext> SpaceContextManager::HotCreateSpace(
+    const std::string& space_id,
+    bool is_ephemeral,
+    const std::string& env_settings_json,
+    bool enable_gpc,
+    bool block_fingerprinting) {
+  auto ctx = GetOrCreateSpaceContext(
+      space_id, is_ephemeral, env_settings_json, enable_gpc, block_fingerprinting);
+  std::string kernel_cfg;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = contexts_.find(space_id);
+    if (it != contexts_.end()) kernel_cfg = it->second.last_kernel_config_json;
+  }
+  NotifyHotEvent("created", space_id, kernel_cfg.empty() ? "{}" : kernel_cfg);
+  return ctx;
+}
+
 void SpaceContextManager::ApplySpaceEnvironment(
     const std::string& space_id,
     const std::string& env_settings_json,
     bool enable_gpc,
     bool block_fingerprinting) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  auto it = contexts_.find(space_id);
-  if (it == contexts_.end()) return;
-  ApplyPreferencesAndKernelConfig(
-      it->second, env_settings_json, enable_gpc, block_fingerprinting);
+  std::string kernel_cfg;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = contexts_.find(space_id);
+    if (it == contexts_.end()) return;
+    ApplyPreferencesAndKernelConfig(
+        it->second, env_settings_json, enable_gpc, block_fingerprinting);
+    kernel_cfg = it->second.last_kernel_config_json;
+  }
+  NotifyHotEvent("updated", space_id, kernel_cfg.empty() ? "{}" : kernel_cfg);
+}
+
+SpaceHotUpdateReport SpaceContextManager::HotDeleteSpace(
+    const std::string& space_id,
+    TabLifecycleManager* tab_mgr,
+    bool purge_disk_profile) {
+  SpaceHotUpdateReport report;
+  report.space_id = space_id;
+
+  // 1. Force-close all live/frozen tabs in this Space first to drop renderer & disk file handles.
+  if (tab_mgr) {
+    report.closed_tabs = tab_mgr->CloseAllTabsInSpace(space_id);
+  }
+
+  // 2. Release CefRequestContext reference and capture its profile_dir before unlocking.
+  std::filesystem::path dir_to_purge;
+  bool is_ephemeral = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = contexts_.find(space_id);
+    if (it != contexts_.end()) {
+      dir_to_purge = it->second.profile_dir;
+      is_ephemeral = it->second.is_ephemeral;
+      it->second.request_context.reset();
+      contexts_.erase(it);
+    } else if (purge_disk_profile) {
+      dir_to_purge = spaces_root_dir_ / space_id;
+    }
+  }
+
+  // 3. Purge Space profile directory from disk cleanly when requested.
+  if (purge_disk_profile && !is_ephemeral && !dir_to_purge.empty()) {
+    report.profile_purged = PurgeDirectoryWithRetry(dir_to_purge);
+  }
+
+  // 4. Push live `deleted` event to lino://ui so Sidebar & Tabs hot-update immediately.
+  const std::string detail = "{\"closedTabs\":" + std::to_string(report.closed_tabs) +
+                             ",\"profilePurged\":" + (report.profile_purged ? "true" : "false") + "}";
+  NotifyHotEvent("deleted", space_id, detail);
+  return report;
 }
 
 void SpaceContextManager::RemoveSpaceContext(const std::string& space_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   contexts_.erase(space_id);
+}
+
+bool SpaceContextManager::HasSpaceContext(const std::string& space_id) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return contexts_.find(space_id) != contexts_.end();
+}
+
+size_t SpaceContextManager::ActiveSpaceCount() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return contexts_.size();
 }
 
 void SpaceContextManager::ApplyPreferencesAndKernelConfig(
@@ -84,7 +183,6 @@ void SpaceContextManager::ApplyPreferencesAndKernelConfig(
     bool block_fingerprinting) {
   if (!ctx.request_context) return;
 
-  // 1. Push patched Chromium/CEF kernel fingerprint, font allowlist, timezone & Client Hints config.
   OwnedCString kernel_json(lino_core_build_kernel_config_json(
       ctx.space_id.c_str(),
       env_settings_json.c_str(),
@@ -95,7 +193,6 @@ void SpaceContextManager::ApplyPreferencesAndKernelConfig(
     ctx.request_context->SetLinoSpaceConfig(ctx.last_kernel_config_json);
   }
 
-  // 2. Ensure per-Space sing-box sidecar is running and update Chromium proxy preference (or Fail-Closed).
   OwnedCString proxy_pref_json(lino_core_ensure_space_proxy_json(
       ctx.space_id.c_str(), env_settings_json.c_str()));
   if (proxy_pref_json.ptr) {
@@ -106,15 +203,28 @@ void SpaceContextManager::ApplyPreferencesAndKernelConfig(
     }
   }
 
-  // 3. Enforce kernel-level WebRTC non-proxied UDP blocking & DNS prefetch disabling.
   CefString err;
   auto webrtc_policy = CefParseJSON("\"disable_non_proxied_udp\"", JSON_PARSER_RFC);
   if (webrtc_policy) {
     ctx.request_context->SetPreference("webrtc.ip_handling_policy", webrtc_policy, err);
   }
-  auto no_prefetch = CefParseJSON("2", JSON_PARSER_RFC);  // NETWORK_PREDICTION_NEVER
+  auto no_prefetch = CefParseJSON("2", JSON_PARSER_RFC);
   if (no_prefetch) {
     ctx.request_context->SetPreference("net.network_prediction_options", no_prefetch, err);
+  }
+}
+
+void SpaceContextManager::NotifyHotEvent(
+    const std::string& event_type,
+    const std::string& space_id,
+    const std::string& detail_json) {
+  HotEventCallback cb;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    cb = hot_event_cb_;
+  }
+  if (cb) {
+    cb(event_type, space_id, detail_json);
   }
 }
 

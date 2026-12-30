@@ -228,6 +228,26 @@ impl AgentSessionStore {
         }
         tabs
     }
+
+    /// Hot-delete cleanup: unbinds all sessions pointing at `space_id` and revokes their leased tabs.
+    pub fn on_space_deleted(&self, space_id: Uuid) -> usize {
+        let mut revoked_tabs = Vec::new();
+        {
+            let mut sessions = self.sessions.lock().unwrap();
+            for s in sessions.values_mut() {
+                if s.bound_space_id == Some(space_id) {
+                    s.bound_space_id = None;
+                    s.active_tab_id = None;
+                    revoked_tabs.extend(s.leased_tabs.drain(..));
+                }
+            }
+        }
+        let mut owners = self.tab_owners.lock().unwrap();
+        for t in &revoked_tabs {
+            owners.remove(t);
+        }
+        revoked_tabs.len()
+    }
 }
 
 /// Computes compact incremental snapshot diffs between consecutive semantic trees.

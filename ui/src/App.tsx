@@ -7,6 +7,7 @@ import { OnboardingModal } from "./components/OnboardingModal.tsx";
 import { SettingsModal } from "./components/SettingsModal.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { createInitialState, shellReducer } from "./core/store.ts";
+import type { SpaceHotEvent, SpaceItem } from "./core/types.ts";
 
 export const App: React.FC = () => {
   const [state, dispatch] = useReducer(shellReducer, undefined, createInitialState);
@@ -14,6 +15,18 @@ export const App: React.FC = () => {
   const [onboardingOpen, setOnboardingOpen] = useState(state.onboardingOpen);
   const activeSpace =
     state.spaces.find((s) => s.id === state.activeSpaceId) ?? state.spaces[0];
+
+  // Subscribe to real-time Space hot-create / hot-update / hot-delete push events from C++ Host & lino-agent CLI
+  useEffect(() => {
+    const onSpaceEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<SpaceHotEvent>).detail;
+      if (detail && detail.type) {
+        dispatch({ type: "applySpaceHotEvent", event: detail });
+      }
+    };
+    window.addEventListener("lino:space-event", onSpaceEvent);
+    return () => window.removeEventListener("lino:space-event", onSpaceEvent);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -60,6 +73,47 @@ export const App: React.FC = () => {
           onSelectSpace={(spaceId) => {
             dispatch({ type: "switchSpace", spaceId });
             window.linoHost?.switchSpace(spaceId);
+          }}
+          onCreateSpace={() => {
+            const idx = state.spaces.length + 1;
+            const id = `space-hot-${Date.now()}`;
+            const seedNum = (Math.floor(Math.random() * 0xffffffff) >>> 0);
+            const newSpace: SpaceItem = {
+              id,
+              name: `Space ${idx}`,
+              emoji: "⚡",
+              env: {
+                isIsolationEnabled: true,
+                devicePresetId: "win11-rtx4060-16c",
+                isEphemeral: false,
+                fpSeedHex: `0x${seedNum.toString(16).padStart(8, "0")}`,
+                webgpuMode: "matchPreset",
+                screenIsolationEnabled: true,
+                clientRectsFarblingEnabled: true,
+                mediaDevicesSpoofEnabled: true,
+                speechVoicesIsolationEnabled: true,
+                timezoneLabel: "Follow Proxy",
+                languageLabel: "Match IP",
+                fontIsolationEnabled: true,
+                preventWebRTCLeak: true,
+                proxyLabel: "System Proxy",
+                proxyStatus: "system",
+              },
+              privacy: {
+                blockThirdPartyTrackers: true,
+                blockFingerprinting: true,
+                adBlockEnabled: true,
+                blockRegional: true,
+                blockAnnoyances: false,
+                cookiesPolicy: "allowAll",
+              },
+            };
+            window.linoHost?.createSpace?.(newSpace.name, newSpace.emoji, false, newSpace.env.devicePresetId);
+            dispatch({ type: "addSpace", space: newSpace });
+          }}
+          onDeleteSpace={(spaceId) => {
+            window.linoHost?.deleteSpace?.(spaceId, true);
+            dispatch({ type: "deleteSpace", spaceId });
           }}
           onSelectTab={(tabId) => {
             dispatch({ type: "activateTab", tabId });

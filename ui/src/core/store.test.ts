@@ -42,3 +42,54 @@ test("Translator resolves localized strings and falls back gracefully", () => {
   assert.equal(tr.t("Settings"), "设置");
   assert.equal(tr.t("UnknownKey", "Default"), "Default");
 });
+
+test("applySpaceHotEvent hot-creates, hot-updates, and hot-deletes Spaces with cascading tab cleanup", () => {
+  let state = createInitialState();
+  const baseSpace = state.spaces[0];
+  const hotSpace = {
+    ...baseSpace,
+    id: "space-hot-live",
+    name: "Hot Live Space",
+    emoji: "⚡",
+  };
+
+  // Hot-create
+  state = shellReducer(state, {
+    type: "applySpaceHotEvent",
+    event: { type: "created", seq: 1, space: hotSpace },
+  });
+  assert.equal(state.activeSpaceId, "space-hot-live");
+  assert.equal(state.spaces.length, 3);
+
+  // Open a tab inside the hot-created Space
+  state = shellReducer(state, {
+    type: "openTab",
+    tab: {
+      id: "tab-hot-1",
+      spaceId: "space-hot-live",
+      url: "https://thelino.org",
+      title: "Hot Tab",
+      type: "normal",
+      sortOrder: 1,
+      isFrozen: false,
+      isAgentLeased: false,
+    },
+  });
+  assert.equal(state.tabs.some((t) => t.id === "tab-hot-1"), true);
+
+  // Hot-update name
+  state = shellReducer(state, {
+    type: "applySpaceHotEvent",
+    event: { type: "updated", seq: 2, space: { ...hotSpace, name: "Renamed Live Space" } },
+  });
+  assert.equal(state.spaces.find((s) => s.id === "space-hot-live")?.name, "Renamed Live Space");
+
+  // Hot-delete must cascade-remove its tabs and cleanly switch activeSpaceId
+  state = shellReducer(state, {
+    type: "applySpaceHotEvent",
+    event: { type: "deleted", seq: 3, spaceId: "space-hot-live" },
+  });
+  assert.equal(state.spaces.some((s) => s.id === "space-hot-live"), false);
+  assert.equal(state.tabs.some((t) => t.spaceId === "space-hot-live"), false);
+  assert.notEqual(state.activeSpaceId, "space-hot-live");
+});

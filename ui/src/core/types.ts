@@ -105,6 +105,11 @@ export interface BrowserShellState {
   agentActiveSession: string | null;
 }
 
+export type SpaceHotEvent =
+  | { type: "created"; seq?: number; space: SpaceItem }
+  | { type: "updated"; seq?: number; space: SpaceItem }
+  | { type: "deleted"; seq?: number; spaceId: string };
+
 export interface LinoNativeBridge {
   navigate(tabId: string, url: string): void;
   createTab(spaceId: string, url?: string): void;
@@ -113,6 +118,8 @@ export interface LinoNativeBridge {
   freezeTab(tabId: string): void;
   switchSpace(spaceId: string): void;
   updateSpaceEnv(spaceId: string, env: SpaceEnvironmentView): void;
+  createSpace?(name: string, emoji: string, ephemeral: boolean, devicePresetId: string): string;
+  deleteSpace?(spaceId: string, purgeProfile?: boolean): boolean;
   rotateFpSeed?(): string;
   windowAction(action: "minimize" | "maximize" | "close"): void;
 }

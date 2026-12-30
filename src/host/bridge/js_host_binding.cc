@@ -93,6 +93,31 @@ bool JsHostBindingHandler::Execute(
     retval = CefV8Value::CreateString(std::to_string(seed));
     return true;
   }
+  if (name == "createSpace") {
+    const std::string sp_name = arg_str(0);
+    const std::string emoji = arg_str(1);
+    const bool ephemeral = (arg_str(2) == "true" || arg_str(2) == "1");
+    const std::string preset_id = arg_str(3);
+    char* ev_json = lino_core_create_space_json(
+        sp_name.c_str(), emoji.c_str(), ephemeral, preset_id.c_str());
+    if (actions_.create_space) {
+      actions_.create_space(sp_name, emoji, ephemeral, preset_id);
+    }
+    std::string out = ev_json ? ev_json : "{}";
+    if (ev_json) lino_core_string_free(ev_json);
+    retval = CefV8Value::CreateString(out);
+    return true;
+  }
+  if (name == "deleteSpace") {
+    const std::string space_id = arg_str(0);
+    const bool purge = (arg_str(1) != "false" && arg_str(1) != "0");
+    const bool ok = lino_core_delete_space(space_id.c_str(), purge);
+    if (actions_.delete_space) {
+      actions_.delete_space(space_id, purge);
+    }
+    retval = CefV8Value::CreateBool(ok);
+    return true;
+  }
 
   return false;
 }

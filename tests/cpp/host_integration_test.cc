@@ -85,6 +85,18 @@ char* lino_core_import_passwords_csv_json(const char*) {
 
 uint32_t lino_core_rotate_fp_seed(void) { return 0xCAFEBABEu; }
 
+bool lino_core_register_space_event_callback(LinoSpaceEventCallback, void*) { return true; }
+
+char* lino_core_create_space_json(const char* name, const char* emoji, bool ephemeral, const char*) {
+  return DupStr(std::string("{\"type\":\"created\",\"space\":{\"name\":\"") + (name ? name : "") +
+                "\",\"emoji\":\"" + (emoji ? emoji : "") + "\",\"isEphemeral\":" +
+                (ephemeral ? "true" : "false") + "}}");
+}
+
+bool lino_core_delete_space(const char* space_uuid, bool) { return space_uuid != nullptr; }
+
+char* lino_core_list_spaces_json(void) { return DupStr("[]"); }
+
 void lino_core_string_free(char* ptr) { delete[] ptr; }
 
 }  // extern "C"
@@ -95,17 +107,52 @@ int main() {
   fs::remove_all(tmp_root);
   fs::create_directories(tmp_root);
 
-  // 1. SpaceContextManager: persistent vs ephemeral isolation
+  // 1. SpaceContextManager: hot-create, hot-update, hot-delete (tab teardown + disk profile purge)
   {
+    std::vector<std::pair<std::string, std::string>> hot_events;
     lino::SpaceContextManager mgr(tmp_root / "Spaces");
-    auto ctx_a = mgr.GetOrCreateSpaceContext("space-a", false, "{}", true, true);
-    auto ctx_b = mgr.GetOrCreateSpaceContext("space-b", true, "{}", true, true);
+    mgr.SetHotEventCallback([&](const std::string& kind, const std::string& sid, const std::string&) {
+      hot_events.emplace_back(kind, sid);
+    });
+
+    auto ctx_a = mgr.HotCreateSpace("space-a", false, "{}", true, true);
+    auto ctx_b = mgr.HotCreateSpace("space-b", true, "{}", true, true);
     assert(ctx_a != nullptr && ctx_b != nullptr && ctx_a != ctx_b);
     assert(fs::is_directory(tmp_root / "Spaces" / "space-a"));
     assert(!fs::exists(tmp_root / "Spaces" / "space-b"));  // ephemeral creates no profile dir
+    assert(mgr.ActiveSpaceCount() == 2);
+
     mgr.ApplySpaceEnvironment("space-a", "{\"isIsolationEnabled\":true}", true, true);
-    mgr.RemoveSpaceContext("space-b");
-    std::cout << "[PASS] SpaceContextManager (persistent & ephemeral isolation)\n";
+
+    lino::TabLifecycleManager hot_tabs;
+    lino::ManagedTab t1;
+    t1.tab_id = "hot-t1";
+    t1.space_id = "space-a";
+    t1.browser = std::make_shared<CefBrowser>();
+    lino::ManagedTab t2;
+    t2.tab_id = "hot-t2";
+    t2.space_id = "space-a";
+    t2.is_agent_leased = true;  // Hot-delete must force-close even agent-leased tabs!
+    t2.browser = std::make_shared<CefBrowser>();
+    hot_tabs.RegisterTab(t1);
+    hot_tabs.RegisterTab(t2);
+    assert(hot_tabs.TabCountInSpace("space-a") == 2);
+
+    auto del_report = mgr.HotDeleteSpace("space-a", &hot_tabs, true);
+    assert(del_report.closed_tabs == 2);
+    assert(del_report.profile_purged);
+    assert(hot_tabs.TabCountInSpace("space-a") == 0);
+    assert(!mgr.HasSpaceContext("space-a"));
+    assert(!fs::exists(tmp_root / "Spaces" / "space-a"));
+
+    auto del_ephemeral = mgr.HotDeleteSpace("space-b", &hot_tabs, true);
+    assert(del_ephemeral.closed_tabs == 0);
+    assert(mgr.ActiveSpaceCount() == 0);
+    assert(hot_events.size() == 5);
+    assert(hot_events[0].first == "created" && hot_events[0].second == "space-a");
+    assert(hot_events[2].first == "updated" && hot_events[2].second == "space-a");
+    assert(hot_events[3].first == "deleted" && hot_events[3].second == "space-a");
+    std::cout << "[PASS] SpaceContextManager (hot-create, hot-update, hot-delete tab teardown & disk purge)\n";
   }
 
   // 2. TabLifecycleManager: three-state Active -> Frozen -> Active -> Discarded + Agent lease guard
@@ -238,7 +285,9 @@ int main() {
     assert(v8.Execute("importBookmarksHtml", nullptr, {CefV8Value::CreateString("<A HREF=\"https://thelino.org\">L</A>")}, ret, exc));
     assert(v8.Execute("importPasswordsCsv", nullptr, {CefV8Value::CreateString("url,username,password\nhttps://github.com,a,b")}, ret, exc));
     assert(v8.Execute("rotateFpSeed", nullptr, {}, ret, exc));
-    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler (incl. rotateFpSeed)\n";
+    assert(v8.Execute("createSpace", nullptr, {CefV8Value::CreateString("Hot"), CefV8Value::CreateString("⚡"), CefV8Value::CreateString("false"), CefV8Value::CreateString("win11-rtx4060-16c")}, ret, exc));
+    assert(v8.Execute("deleteSpace", nullptr, {CefV8Value::CreateString("space-a"), CefV8Value::CreateString("true")}, ret, exc));
+    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler (incl. hot createSpace/deleteSpace)\n";
   }
 
   fs::remove_all(tmp_root);

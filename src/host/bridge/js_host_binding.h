@@ -15,6 +15,8 @@ struct HostBridgeActions {
   std::function<void(const std::string& tab_id)> freeze_tab;
   std::function<void(const std::string& space_id)> switch_space;
   std::function<void(const std::string& space_id, const std::string& env_json)> update_space_env;
+  std::function<void(const std::string& name, const std::string& emoji, bool ephemeral, const std::string& preset_id)> create_space;
+  std::function<void(const std::string& space_id, bool purge_profile)> delete_space;
   std::function<void(const std::string& action)> window_action;
 };
 

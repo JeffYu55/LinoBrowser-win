@@ -7,6 +7,8 @@ interface SidebarProps {
   tabs: TabItem[];
   activeTabId: string | null;
   onSelectSpace: (spaceId: string) => void;
+  onCreateSpace: () => void;
+  onDeleteSpace: (spaceId: string) => void;
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onNewTab: () => void;
@@ -20,6 +22,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tabs,
   activeTabId,
   onSelectSpace,
+  onCreateSpace,
+  onDeleteSpace,
   onSelectTab,
   onCloseTab,
   onNewTab,
@@ -116,22 +120,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </div>
 
-      {/* Bottom Space switcher */}
-      <div className="pt-2 border-t border-neutral-800 flex items-center gap-1.5 overflow-x-auto">
-        {spaces.map((sp) => (
+      {/* Bottom Space switcher + Live Hot Create / Hot Delete */}
+      <div className="pt-2 border-t border-neutral-800 flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          {spaces.map((sp) => (
+            <button
+              key={sp.id}
+              onClick={() => onSelectSpace(sp.id)}
+              title={`${sp.name} (${sp.env.proxyLabel})`}
+              className={`px-2 py-1 rounded-md text-sm transition ${
+                sp.id === activeSpace.id
+                  ? "bg-neutral-700 ring-1 ring-neutral-500"
+                  : "hover:bg-neutral-800 opacity-70 hover:opacity-100"
+              }`}
+            >
+              {sp.emoji}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
           <button
-            key={sp.id}
-            onClick={() => onSelectSpace(sp.id)}
-            title={`${sp.name} (${sp.env.proxyLabel})`}
-            className={`px-2 py-1 rounded-md text-sm transition ${
-              sp.id === activeSpace.id
-                ? "bg-neutral-700 ring-1 ring-neutral-500"
-                : "hover:bg-neutral-800 opacity-70 hover:opacity-100"
-            }`}
+            onClick={onCreateSpace}
+            title="Hot-Create New Isolated Space"
+            className="px-2 py-1 rounded-md text-xs bg-neutral-800 hover:bg-neutral-700 text-emerald-300"
           >
-            {sp.emoji}
+            ＋
           </button>
-        ))}
+          {spaces.length > 1 && (
+            <button
+              onClick={() => onDeleteSpace(activeSpace.id)}
+              title="Hot-Delete Active Space"
+              className="px-2 py-1 rounded-md text-xs bg-neutral-800 hover:bg-rose-900/70 text-neutral-400 hover:text-rose-200"
+            >
+              🗑
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

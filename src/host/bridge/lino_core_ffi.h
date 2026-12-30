@@ -31,8 +31,19 @@ char* lino_core_ensure_space_proxy_json(
 char* lino_core_parse_proxy_subscription_json(const char* raw_payload);
 char* lino_core_parse_userscript_meta_json(const char* source);
 char* lino_core_import_bookmarks_html_json(const char* html);
+typedef void (*LinoSpaceEventCallback)(const char* event_json, void* user_data);
+
 char* lino_core_import_passwords_csv_json(const char* csv_text);
 uint32_t lino_core_rotate_fp_seed(void);
+
+bool lino_core_register_space_event_callback(LinoSpaceEventCallback callback, void* user_data);
+char* lino_core_create_space_json(
+    const char* name,
+    const char* emoji,
+    bool is_ephemeral,
+    const char* device_preset_id);
+bool lino_core_delete_space(const char* space_uuid, bool purge_profile_dir);
+char* lino_core_list_spaces_json(void);
 
 void lino_core_string_free(char* ptr);
 

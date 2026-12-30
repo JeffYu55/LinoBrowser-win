@@ -26,6 +26,7 @@ use crate::importer::{
 use crate::passwords::PasswordCsvCodec;
 use crate::proxy::SingBoxConfigBuilder;
 use crate::proxy_sub::parse_subscription_payload;
+use crate::space_events::{SpaceEventBus, SpaceEventPayload};
 use crate::userscripts::{has_userscript_header, parse_metadata, InstalledUserscript};
 
 /// Callback trait implemented by the C++20 CEF Host to execute live browser UI/page actions.
@@ -41,6 +42,7 @@ pub trait BrowserAutomationHost: Send + Sync {
 pub struct AgentDispatcher {
     db: Arc<Mutex<LinoDatabase>>,
     sessions: Arc<AgentSessionStore>,
+    event_bus: Arc<SpaceEventBus>,
     zoom_store: Arc<Mutex<PageZoomStore>>,
     last_snapshots: Arc<Mutex<HashMap<Uuid, String>>>,
     host: Option<Arc<dyn BrowserAutomationHost>>,
@@ -52,13 +54,27 @@ impl AgentDispatcher {
         sessions: Arc<AgentSessionStore>,
         host: Option<Arc<dyn BrowserAutomationHost>>,
     ) -> Self {
+        Self::with_event_bus(db, sessions, Arc::new(SpaceEventBus::new()), host)
+    }
+
+    pub fn with_event_bus(
+        db: Arc<Mutex<LinoDatabase>>,
+        sessions: Arc<AgentSessionStore>,
+        event_bus: Arc<SpaceEventBus>,
+        host: Option<Arc<dyn BrowserAutomationHost>>,
+    ) -> Self {
         Self {
             db,
             sessions,
+            event_bus,
             zoom_store: Arc::new(Mutex::new(PageZoomStore::default())),
             last_snapshots: Arc::new(Mutex::new(HashMap::new())),
             host,
         }
+    }
+
+    pub fn event_bus(&self) -> Arc<SpaceEventBus> {
+        Arc::clone(&self.event_bus)
     }
 
     pub fn dispatch(&self, req: &Value) -> Value {
@@ -326,14 +342,22 @@ impl AgentDispatcher {
                     AgentError::new(AgentErrorCode::ExecutionFailed, e.to_string())
                 })?;
                 self.sessions.bind_space(session_id, id);
+                let kcfg = record.env_settings.to_kernel_config(id, true, false);
+                let ev = self.event_bus.publish(SpaceEventPayload::Created {
+                    space: record.clone(),
+                    kernel_config: kcfg.clone(),
+                    proxy_pref: json!({ "mode": "system" }),
+                });
                 Ok(json!({
                     "ok": true,
+                    "hotReloadSeq": ev.seq,
                     "space": {
                         "id": id.to_string(),
                         "name": name,
                         "ephemeral": ephemeral,
                         "fpSeed": record.env_settings.effective_fp_seed(id),
-                    }
+                    },
+                    "kernelConfig": kcfg,
                 }))
             }
             "delete" | "close" => {
@@ -346,8 +370,27 @@ impl AgentDispatcher {
                     sess.bound_space_id
                         .ok_or_else(|| AgentError::new(AgentErrorCode::SpaceRequired, "No space bound"))?
                 };
+                let existing = db
+                    .list_spaces()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .find(|s| s.id == space_id);
+                let is_ephemeral = existing.as_ref().map(|s| s.is_ephemeral).unwrap_or(false);
                 let _ = db.delete_space(space_id);
-                Ok(json!({ "ok": true, "closed_space_id": space_id.to_string() }))
+                let released_tabs = self.sessions.on_space_deleted(space_id);
+                let ev = self.event_bus.publish(SpaceEventPayload::Deleted {
+                    space_id,
+                    is_ephemeral,
+                    purge_profile_dir: true,
+                    released_agent_tabs: released_tabs,
+                });
+                Ok(json!({
+                    "ok": true,
+                    "hotReloadSeq": ev.seq,
+                    "closed_space_id": space_id.to_string(),
+                    "released_agent_tabs": released_tabs,
+                    "purged_profile": true,
+                }))
             }
             _ => Err(AgentError::new(
                 AgentErrorCode::InvalidParams,
@@ -402,8 +445,17 @@ impl AgentDispatcher {
                 space.last_accessed_at = Utc::now();
                 db.upsert_space(&space)
                     .map_err(|e| AgentError::new(AgentErrorCode::ExecutionFailed, e.to_string()))?;
+                let kcfg = space
+                    .env_settings
+                    .to_kernel_config(space_id, true, space.privacy_settings.block_fingerprinting);
+                let ev = self.event_bus.publish(SpaceEventPayload::Updated {
+                    space: space.clone(),
+                    kernel_config: kcfg,
+                    proxy_pref: json!({ "mode": "system" }),
+                });
                 Ok(json!({
                     "ok": true,
+                    "hotReloadSeq": ev.seq,
                     "spaceId": space_id.to_string(),
                     "fpSeed": new_seed,
                     "fpSeedHex": format!("0x{new_seed:08x}"),
@@ -461,7 +513,12 @@ impl AgentDispatcher {
                 let kernel = space
                     .env_settings
                     .to_kernel_config(space_id, true, space.privacy_settings.block_fingerprinting);
-                Ok(json!({ "ok": true, "env": space.env_settings, "kernelConfig": kernel }))
+                let ev = self.event_bus.publish(SpaceEventPayload::Updated {
+                    space: space.clone(),
+                    kernel_config: kernel.clone(),
+                    proxy_pref: json!({ "mode": "system" }),
+                });
+                Ok(json!({ "ok": true, "hotReloadSeq": ev.seq, "env": space.env_settings, "kernelConfig": kernel }))
             }
             _ => Err(AgentError::new(
                 AgentErrorCode::InvalidParams,

@@ -10,6 +10,7 @@ pub mod importer;
 pub mod passwords;
 pub mod proxy;
 pub mod proxy_sub;
+pub mod space_events;
 pub mod userscripts;
 
 use std::path::PathBuf;
