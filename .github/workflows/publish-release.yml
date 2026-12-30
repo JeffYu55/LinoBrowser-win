@@ -71,12 +71,25 @@ jobs:
             EXTRA_FLAGS+=(--prerelease)
           fi
 
-          gh release create "${{ inputs.tag }}" \
-            release_assets/Lino-Browser-*.exe \
-            release_assets/Lino-Browser-*.zip \
-            release_assets/SHA256SUMS.txt \
-            -R "${{ github.repository }}" \
-            --title "Lino Browser for Windows ${{ inputs.tag }}" \
-            --notes-file release_notes.md \
-            --clobber \
-            "${EXTRA_FLAGS[@]}"
+          if gh release view "${{ inputs.tag }}" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "${{ inputs.tag }}" -R "${{ github.repository }}" \
+              --title "Lino Browser for Windows ${{ inputs.tag }}" \
+              --notes-file release_notes.md \
+              "${EXTRA_FLAGS[@]}"
+            gh release upload "${{ inputs.tag }}" \
+              release_assets/Lino-Browser-*.exe \
+              release_assets/Lino-Browser-*.zip \
+              release_assets/SHA256SUMS.txt \
+              -R "${{ github.repository }}" \
+              --clobber
+          else
+            gh release create "${{ inputs.tag }}" \
+              release_assets/Lino-Browser-*.exe \
+              release_assets/Lino-Browser-*.zip \
+              release_assets/SHA256SUMS.txt \
+              -R "${{ github.repository }}" \
+              --title "Lino Browser for Windows ${{ inputs.tag }}" \
+              --notes-file release_notes.md \
+              --latest \
+              "${EXTRA_FLAGS[@]}"
+          fi
