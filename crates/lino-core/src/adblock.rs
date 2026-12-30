@@ -234,7 +234,7 @@ impl AdBlockEngine {
                 filter_set.add_filters(&lines, ParseOptions::default());
             }
         }
-        Engine::from_filter_set(filter_set, true)
+        Engine::new_with_filter_set(filter_set)
     }
 
     pub fn should_block(
@@ -256,7 +256,7 @@ impl AdBlockEngine {
             }
         }
 
-        let Ok(req) = Request::new(request_url, source_url, request_type) else {
+        let Ok(req) = Request::new(request_url, source_url, request_type, "GET") else {
             return false;
         };
 
