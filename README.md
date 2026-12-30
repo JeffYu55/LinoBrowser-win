@@ -27,7 +27,9 @@
 
 ---
 
-**Lino Browser for Windows** 是 [Lino Browser](https://github.com/the-lino/LinoBrowser) 面向 Windows 10/11（x64）的独立原生移植版本。底层采用 **C++20 CEF（Chrome-Style Runtime）+ Rust 核心引擎（`lino-core` / `lino-cable`）+ 嵌入式 `sing-box.exe` + React 19 UI**，将多环境物理隔离、按空间代理分流、广告拦截、DPAPI 密码与 Passkey、全功能结构化 AI CLI / MCP 统一到一个轻快可控的桌面浏览器中。
+> **项目来源声明**：本项目基于开源项目 [**the-lino/LinoBrowser**](https://github.com/the-lino/LinoBrowser)（macOS 原生版，GPL-3.0，源自 [Ora Browser](https://github.com/the-ora/browser)）移植与改进而来，面向 Windows 10/11（x64）独立重构底层引擎并扩展了 14 维反检测隔离架构、Space 零重启热更新以及全功能 AI CLI / MCP v3.0。感谢原项目作者与开源社区的杰出贡献。
+
+**Lino Browser for Windows** 底层采用 **C++20 CEF（Chrome-Style Runtime）+ Rust 核心引擎（`lino-core` / `lino-cable`）+ 嵌入式 `sing-box.exe` + React 19 UI**，将多环境物理隔离、按空间代理分流、广告拦截、DPAPI 密码与 Passkey、全功能结构化 AI CLI / MCP 统一到一个轻快可控的桌面浏览器中。
 
 ---
 
@@ -152,4 +154,4 @@ python3 scripts/cef/resolve_latest_cef.py --channel stable --platform windows64 
 
 ## 开源许可与致谢
 
-本项目遵循 [**GPL-3.0**](LICENSE) 开源许可证，源自并致敬 [Lino Browser (macOS)](https://github.com/the-lino/LinoBrowser) 与 [Ora Browser](https://github.com/the-ora/browser)。第三方组件许可声明详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+本项目遵循 [**GPL-3.0**](LICENSE) 开源许可证，**基于原项目 [the-lino/LinoBrowser](https://github.com/the-lino/LinoBrowser)（GPL-3.0，源自 [Ora Browser](https://github.com/the-ora/browser)）移植并改进而来**。所有复用资产（`agent-runtime.js`、`mark.js`、`duckduckgo-autofill.js`、AdBlock 规则基线、多语言文案与图标）均保留原项目归属与许可；第三方组件许可声明详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

@@ -17,6 +17,8 @@
   </p>
 </div>
 
+> **Upstream Attribution**: This project is a Windows 10/11 (x64) native port and enhancement built upon the original [**the-lino/LinoBrowser**](https://github.com/the-lino/LinoBrowser) (macOS, GPL-3.0, derived from [Ora Browser](https://github.com/the-ora/browser)), introducing a C++20 CEF + Rust engine, 14-dimension anti-detect architecture, zero-restart Space hot reload, and the `lino-agent` v3.0 structured CLI/MCP plane.
+
 ## Download & Installation
 
 Grab the latest Windows x64 binaries from [GitHub Releases](https://github.com/JeffYu55/LinoBrowser-win/releases/latest):
@@ -42,4 +44,4 @@ lino-agent.exe mcp
 
 ## License
 
-Licensed under [GPL-3.0](LICENSE). Based on [Lino Browser](https://github.com/the-lino/LinoBrowser) and [Ora Browser](https://github.com/the-ora/browser). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under [GPL-3.0](LICENSE). Ported and improved from [the-lino/LinoBrowser](https://github.com/the-lino/LinoBrowser) (originally forked from [Ora Browser](https://github.com/the-ora/browser)). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
