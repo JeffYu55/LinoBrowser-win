@@ -1,0 +1,24 @@
+# Build outputs
+/target/
+/build/
+/out/
+/dist/
+/ui/node_modules/
+/ui/dist/
+/third_party/cef/
+/resources/bin/sing-box.exe
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# Logs & temp
+*.log
+*.tmp
+/tmp/

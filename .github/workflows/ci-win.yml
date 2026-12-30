@@ -1,0 +1,146 @@
+name: Windows CI & Release (Track A)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rust-core-and-agent:
+    name: Rust Core & lino-agent (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Rust unit & integration tests
+        run: cargo test --workspace --verbose
+      - name: Build release lino_core.lib and lino-agent.exe
+        run: cargo build --workspace --release
+      - name: Upload Rust artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-win64
+          path: |
+            target/release/lino_core.lib
+            target/release/lino_cable.lib
+            target/release/lino-agent.exe
+
+  ui-shell:
+    name: React UI Shell (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Install UI dependencies
+        working-directory: ui
+        run: pnpm install
+      - name: Run UI core unit tests
+        working-directory: ui
+        run: pnpm test
+      - name: Build production UI bundle
+        working-directory: ui
+        run: pnpm build
+      - name: Upload UI dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist
+          path: ui/dist
+
+  sing-box-sidecar:
+    name: Slim sing-box.exe (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Build slim Windows x64 sing-box.exe
+        shell: bash
+        run: ./scripts/build-sing-box.sh
+      - name: Verify sing-box version
+        run: ./resources/bin/sing-box.exe version
+      - name: Upload sing-box.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: sing-box-win64
+          path: resources/bin/sing-box.exe
+
+  host-and-installer:
+    name: C++20 CEF Host & NSIS Installer
+    needs: [rust-core-and-agent, ui-shell, sing-box-sidecar]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-win64
+          path: target/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: ui/dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: sing-box-win64
+          path: resources/bin
+
+      - name: Run C++20 kernel fingerprint/font unit tests
+        shell: pwsh
+        run: |
+          cl /std:c++20 /EHsc /W4 patches/lino_kernel_config.cc patches/lino_kernel_registry.cc patches/lino_kernel_config_test.cc /Fe:kernel_test.exe
+          .\kernel_test.exe
+          python scripts/cef/apply_lino_hooks.py --self-test
+          python tests/e2e/verify_windows_e2e.py --self-test
+
+      - name: Fetch prebuilt Track B patched CEF artifact (if published)
+        id: fetch_cef
+        shell: pwsh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = (Select-String -Path patches/CHROMIUM_VERSION -Pattern '^CEF_ARTIFACT_TAG=(.+)$').Matches.Groups[1].Value.Trim()
+          gh release download $tag -p "lino-cef-win64-*.tar.zst" -D third_party
+          New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
+          $arc = Get-ChildItem third_party/lino-cef-win64-*.tar.zst | Select-Object -First 1
+          tar --zstd -xf $arc.FullName -C third_party/cef --strip-components=1
+          echo "has_cef=true" >> $env:GITHUB_OUTPUT
+
+      - name: Configure & Build C++20 Host
+        shell: pwsh
+        run: |
+          if ("${{ steps.fetch_cef.outputs.has_cef }}" -eq "true") {
+            cmake -B build -G "Visual Studio 17 2022" -A x64 -DCEF_ROOT="$PWD/third_party/cef" -DLINO_CORE_LIB_DIR="$PWD/target/release"
+            cmake --build build --config Release --target Lino
+          } else {
+            Write-Host "Track B CEF kernel archive not yet published; verifying host compilation in stub mode."
+            cmake -B build -G "Visual Studio 17 2022" -A x64 -DLINO_USE_STUB_CEF=ON
+            cmake --build build --config Release --target lino_host_syntax
+          }
+
+      - name: Package NSIS Installer (when full Lino.exe built)
+        if: steps.fetch_cef.outputs.has_cef == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item target/release/lino-agent.exe build/Release/lino-agent.exe
+          makensis packaging/windows/lino-installer.nsi
+
+      - name: Upload Windows Installer Artifact
+        if: steps.fetch_cef.outputs.has_cef == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lino-browser-win64-installer
+          path: dist/Lino-Browser-*-win64-setup.exe

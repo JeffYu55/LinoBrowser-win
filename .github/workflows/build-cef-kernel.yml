@@ -1,0 +1,36 @@
+name: Build Patched Chromium/CEF Kernel (Track B)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: "Runner label (e.g. self-hosted or windows-latest-16-cores)"
+        required: false
+        default: "self-hosted"
+  push:
+    paths:
+      - "patches/**"
+      - "scripts/cef/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build-patched-cef:
+    name: Build Patched Chromium/CEF (Windows x64)
+    runs-on: ${{ inputs.runner_label || 'self-hosted' }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & archive patched CEF Chrome-Runtime distribution
+        shell: pwsh
+        run: |
+          .\scripts\cef\build_patched_cef.ps1 -OutDir "$PWD\out"
+      - name: Publish prebuilt CEF kernel to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = (Select-String -Path patches/CHROMIUM_VERSION -Pattern '^CEF_ARTIFACT_TAG=(.+)$').Matches.Groups[1].Value.Trim()
+          $archive = Get-ChildItem out\lino-cef-win64-*.tar.zst | Select-Object -First 1
+          gh release create $tag $archive.FullName --prerelease --title "Patched CEF Kernel ($tag)" --notes "Prebuilt Chromium/CEF Chrome-Runtime with Lino kernel font isolation, per-Space farbling, and privacy patches." --clobber

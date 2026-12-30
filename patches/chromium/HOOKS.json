@@ -1,0 +1,63 @@
+{
+  "chromiumVersion": "136.0.7103.114",
+  "cefBranch": "7103",
+  "moduleTargetDir": "third_party/blink/renderer/core/lino",
+  "moduleFiles": [
+    "lino_kernel_config.h",
+    "lino_kernel_config.cc",
+    "lino_kernel_registry.h",
+    "lino_kernel_registry.cc"
+  ],
+  "hooks": [
+    {
+      "id": "001-font-isolation-dwrite",
+      "repo": "chromium",
+      "files": [
+        "content/child/dwrite_font_proxy/dwrite_font_collection_proxy.cc",
+        "third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc",
+        "content/browser/font_access/font_enumeration_cache_win.cc"
+      ],
+      "symbol": "lino::kernel::IsFontAllowed"
+    },
+    {
+      "id": "002-per-space-farbling-canvas-audio",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc",
+        "third_party/blink/renderer/core/html/canvas/html_canvas_element.cc",
+        "third_party/blink/renderer/modules/webaudio/audio_buffer.cc"
+      ],
+      "symbol": "lino::kernel::FarbleRgbaBuffer / FarbleAudioChannel"
+    },
+    {
+      "id": "003-native-fingerprint-webgl-hw-uadata",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc",
+        "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc",
+        "third_party/blink/renderer/core/frame/navigator_device_memory.cc",
+        "third_party/blink/renderer/core/frame/navigator_ua_data.cc"
+      ],
+      "symbol": "lino::kernel::KernelConfigRegistry::Instance().GetActiveConfig()"
+    },
+    {
+      "id": "004-native-timezone-locale-serviceworker",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/core/timezone/timezone_controller.cc",
+        "third_party/blink/renderer/core/workers/worker_thread.cc"
+      ],
+      "symbol": "TimeZoneController::SetTimeZoneOverride"
+    },
+    {
+      "id": "005-cef-space-config-api",
+      "repo": "cef",
+      "files": [
+        "include/cef_request_context.h",
+        "libcef/browser/request_context_impl.h",
+        "libcef/browser/request_context_impl.cc"
+      ],
+      "symbol": "CefRequestContext::SetLinoSpaceConfig"
+    }
+  ]
+}

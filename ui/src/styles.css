@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.lino-drag-region {
+  -webkit-app-region: drag;
+}
+
+.lino-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@keyframes agent-rainbow {
+  0% { border-color: #60a5fa; }
+  33% { border-color: #a78bfa; }
+  66% { border-color: #34d399; }
+  100% { border-color: #60a5fa; }
+}
+
+.agent-shimmer {
+  animation: agent-rainbow 2.4s linear infinite;
+}
