@@ -104,6 +104,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $schema = .\target\release\lino-agent.exe schema | ConvertFrom-Json
           if ($schema.chromiumMajor -ne "159") { throw "Expected chromiumMajor=159, got $($schema.chromiumMajor)" }
           $ver = .\target\release\lino-agent.exe call app.version --local | ConvertFrom-Json
@@ -126,6 +127,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           cl /std:c++20 /EHsc /W4 patches/lino_kernel_config.cc patches/lino_kernel_registry.cc patches/lino_kernel_config_test.cc /Fe:kernel_test.exe
           .\kernel_test.exe
           cl /std:c++20 /EHsc /W4 /DLINO_CEF_STUB=1 /DLINO_CHROME_RUNTIME=1 /Isrc/host /Isrc/host/stubs tests/cpp/host_integration_test.cc src/host/app/lino_cef_app.cc src/host/client/lino_cef_client.cc src/host/downloads/download_handler.cc src/host/media/media_controller.cc src/host/scripts/page_script_injector.cc src/host/window/win_frame_window.cc src/host/space/space_context_manager.cc src/host/tabs/tab_lifecycle_manager.cc src/host/extensions/chrome_extension_host.cc src/host/network/lino_resource_handler.cc src/host/agent/agent_page_bridge.cc src/host/bridge/js_host_binding.cc src/host/bridge/ui_scheme_handler.cc user32.lib dwmapi.lib /Fe:host_it.exe
@@ -151,12 +153,14 @@ jobs:
       - name: Configure & Build C++20 Host
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           if ("${{ steps.fetch_cef.outputs.has_cef }}" -eq "true") {
-            cmake -B build -G "Visual Studio 17 2022" -A x64 -DCEF_ROOT="$PWD/third_party/cef" -DLINO_CORE_LIB_DIR="$PWD/target/release"
+            cmake -B build -A x64 -DCEF_ROOT="$PWD/third_party/cef" -DLINO_CORE_LIB_DIR="$PWD/target/release"
             cmake --build build --config Release --target Lino
           } else {
             Write-Host "Track B CEF kernel archive not yet published; verifying host compilation in stub mode."
-            cmake -B build -G "Visual Studio 17 2022" -A x64 -DLINO_USE_STUB_CEF=ON
+            cmake -B build -A x64 -DLINO_USE_STUB_CEF=ON
             cmake --build build --config Release --target lino_host_syntax
           }
 

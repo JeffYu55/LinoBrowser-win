@@ -20,7 +20,7 @@ bool WinFrameWindow::Create() {
   wc.style = CS_HREDRAW | CS_VREDRAW;
   wc.lpfnWndProc = DefWindowProcW;
   wc.hInstance = hinst;
-  wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */);
   wc.lpszClassName = kClassName;
   RegisterClassExW(&wc);
 
