@@ -3,10 +3,57 @@ use uuid::Uuid;
 
 use crate::proxy::ProxyNode;
 
-pub const DEFAULT_WIN_CHROME_MAJOR: &str = "136";
-pub const DEFAULT_WIN_CHROME_FULL: &str = "136.0.7103.114";
+pub const DEFAULT_WIN_CHROME_MAJOR: &str = "159";
+pub const DEFAULT_WIN_CHROME_FULL: &str = "159.0.8154.113";
 pub const DEFAULT_WIN_CHROME_UA: &str =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+
+/// Upstream Chromium `GenerateBrandVersionList` dynamic GREASE algorithm
+/// (`components/embedder_support/user_agent_utils.cc`).
+/// Guarantees authentic GREASE brand strings, versions, and permutation order for any Chromium milestone (159, 160, ...).
+pub fn generate_chromium_grease_brand_headers(major_str: &str, full_version: &str) -> (String, String) {
+    const GREASY_CHARS: &[char] = &[' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_'];
+    const GREASY_VERSIONS: &[&str] = &["8", "99", "24"];
+    const ORDERS: [[usize; 3]; 6] = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+
+    let seed: usize = major_str.parse().unwrap_or(159);
+    let grease_brand = format!(
+        "Not{}A{}Brand",
+        GREASY_CHARS[seed % GREASY_CHARS.len()],
+        GREASY_CHARS[(seed + 1) % GREASY_CHARS.len()]
+    );
+    let grease_ver = GREASY_VERSIONS[seed % GREASY_VERSIONS.len()];
+    let grease_full = format!("{grease_ver}.0.0.0");
+
+    let short_entries = [
+        format!("\"{grease_brand}\";v=\"{grease_ver}\""),
+        format!("\"Chromium\";v=\"{major_str}\""),
+        format!("\"Google Chrome\";v=\"{major_str}\""),
+    ];
+    let full_entries = [
+        format!("\"{grease_brand}\";v=\"{grease_full}\""),
+        format!("\"Chromium\";v=\"{full_version}\""),
+        format!("\"Google Chrome\";v=\"{full_version}\""),
+    ];
+
+    let order = ORDERS[seed % ORDERS.len()];
+    let sec_ch_ua = format!(
+        "{}, {}, {}",
+        short_entries[order[0]], short_entries[order[1]], short_entries[order[2]]
+    );
+    let sec_ch_ua_full = format!(
+        "{}, {}, {}",
+        full_entries[order[0]], full_entries[order[1]], full_entries[order[2]]
+    );
+    (sec_ch_ua, sec_ch_ua_full)
+}
 
 /// Challenge frames exempted from active noise farbling so Turnstile / hCaptcha / reCAPTCHA / DataDome pass cleanly.
 pub const CHALLENGE_EXEMPT_DOMAINS: &[&str] = &[

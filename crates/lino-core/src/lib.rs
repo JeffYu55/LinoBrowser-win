@@ -2,6 +2,7 @@ pub mod adblock;
 pub mod agent;
 pub mod agent_server;
 pub mod browser_features;
+pub mod cli_schema;
 pub mod db;
 pub mod env;
 pub mod ffi;

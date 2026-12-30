@@ -1,18 +1,26 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Track B build script: fetches pinned CEF/Chromium, integrates Lino kernel patches,
-    builds Windows x64 Chrome-Runtime CEF binary distribution, and archives it as .tar.zst.
+    Track B build script: resolves or reads pinned CEF/Chromium 159 (branch 8154),
+    injects Lino 14-dimension kernel patches, builds Windows x64 CEF Chrome-Style
+    binary distribution, and archives it as .tar.zst.
 .NOTES
+    Uses modern GitHub CEF upstream (`https://github.com/chromiumembedded/cef`).
     Requires a Windows x64 build machine with >= 160 GB free SSD, >= 32 GB RAM,
-    Visual Studio 2022, Windows 11 SDK, depot_tools, and zstd.
+    Visual Studio 2022, Windows 11 SDK, depot_tools, Python 3, and zstd.
 #>
 param(
     [string]$WorkspaceRoot = "C:\lino-cef-build",
-    [string]$OutDir = "$PSScriptRoot\..\..\out"
+    [string]$OutDir = "$PSScriptRoot\..\..\out",
+    [switch]$AutoResolveLatest
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($AutoResolveLatest) {
+    Write-Host "Resolving latest upstream stable CEF/Chromium from SpotifyCDN..."
+    python3 (Join-Path $PSScriptRoot "resolve_latest_cef.py") --channel stable --platform windows64 --write
+}
 
 $VersionFile = Join-Path $PSScriptRoot "..\..\patches\CHROMIUM_VERSION"
 $Vars = @{}
@@ -22,22 +30,20 @@ Get-Content $VersionFile | ForEach-Object {
 
 $CefBranch = $Vars["CEF_BRANCH"]
 $ChromiumVer = $Vars["CHROMIUM_VERSION"]
+$AutomateUrl = if ($Vars["CEF_AUTOMATE_URL"]) { $Vars["CEF_AUTOMATE_URL"] } else { "https://raw.githubusercontent.com/chromiumembedded/cef/master/tools/automate/automate-git.py" }
+
 Write-Host "=== Track B: Building Patched Lino CEF (branch=$CefBranch, Chromium=$ChromiumVer) ==="
 
 New-Item -ItemType Directory -Force -Path $WorkspaceRoot, $OutDir | Out-Null
 
-# 1. Stage Lino kernel module into Blink once source checkout is present
-$BlinkLinoDir = Join-Path $WorkspaceRoot "chromium\src\third_party\blink\renderer\core\lino"
 $AutomateScript = Join-Path $WorkspaceRoot "automate-git.py"
-if (-not (Test-Path $AutomateScript)) {
-    Invoke-WebRequest -Uri "https://bitbucket.org/chromiumembedded/cef/raw/master/tools/automate/automate-git.py" -OutFile $AutomateScript
-}
+Invoke-WebRequest -Uri $AutomateUrl -OutFile $AutomateScript
 
 $env:GN_DEFINES = "is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome enable_precompiled_headers=false use_thin_lto=true"
 $env:CEF_USE_GN = "1"
 $env:DEPOT_TOOLS_WIN_TOOLCHAIN = "0"
 
-# Checkout pinned CEF + Chromium
+# Checkout pinned CEF (GitHub upstream) + Chromium milestone
 python3 $AutomateScript `
     --download-dir=$WorkspaceRoot `
     --branch=$CefBranch `
@@ -45,10 +51,10 @@ python3 $AutomateScript `
     --no-build `
     --no-distrib
 
-# Stage Lino kernel C++20 modules & inject Chromium/CEF hooks idempotently
+# Stage Lino 14-dimension kernel C++20 modules & inject Chromium/CEF function-body hooks idempotently
 python3 (Join-Path $PSScriptRoot "apply_lino_hooks.py") --chromium-src (Join-Path $WorkspaceRoot "chromium\src")
 
-# Apply any unified .patch files under patches/chromium and patches/cef
+# Apply any extra unified .patch files under patches/chromium and patches/cef
 foreach ($PatchDir in @("chromium", "cef")) {
     $FullPatchDir = Join-Path $PSScriptRoot "..\..\patches\$PatchDir"
     if (Test-Path $FullPatchDir) {
@@ -61,7 +67,7 @@ foreach ($PatchDir in @("chromium", "cef")) {
     }
 }
 
-# Build & create binary distribution
+# Build & create binary distribution (CEF 159 uses Chrome Bootstrap by default; Chrome Style per window)
 python3 $AutomateScript `
     --download-dir=$WorkspaceRoot `
     --branch=$CefBranch `

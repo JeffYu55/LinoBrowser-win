@@ -1,10 +1,38 @@
 #include "network/lino_resource_handler.h"
 
+#include <array>
+#include <cstdlib>
+
 #include "bridge/lino_core_ffi.h"
 
 namespace lino {
 
 namespace {
+
+std::string BuildDynamicGreaseSecChUa(const std::string& major_str) {
+  static constexpr std::array<char, 11> kGreasyChars = {
+      ' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_'};
+  static constexpr std::array<const char*, 3> kGreasyVersions = {"8", "99", "24"};
+  static constexpr std::array<std::array<size_t, 3>, 6> kOrders = {{
+      {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}
+  }};
+  const std::string major = major_str.empty() ? "159" : major_str;
+  const size_t parsed = static_cast<size_t>(std::strtoul(major.c_str(), nullptr, 10));
+  const size_t seed = (parsed == 0) ? 159u : parsed;
+  std::string grease_brand = "Not";
+  grease_brand.push_back(kGreasyChars[seed % kGreasyChars.size()]);
+  grease_brand.push_back('A');
+  grease_brand.push_back(kGreasyChars[(seed + 1) % kGreasyChars.size()]);
+  grease_brand += "Brand";
+  const std::string grease_ver = kGreasyVersions[seed % kGreasyVersions.size()];
+  const std::array<std::string, 3> brands = {
+      "\"" + grease_brand + "\";v=\"" + grease_ver + "\"",
+      "\"Chromium\";v=\"" + major + "\"",
+      "\"Google Chrome\";v=\"" + major + "\"",
+  };
+  const auto& order = kOrders[seed % kOrders.size()];
+  return brands[order[0]] + ", " + brands[order[1]] + ", " + brands[order[2]];
+}
 
 const char* ResourceTypeName(int rt) {
   switch (rt) {
@@ -26,12 +54,14 @@ LinoResourceRequestHandler::LinoResourceRequestHandler(
     std::string accept_language,
     bool enable_gpc,
     bool strip_link_trackers,
-    std::string platform_version)
+    std::string platform_version,
+    std::string chrome_major)
     : privacy_settings_json_(std::move(privacy_settings_json)),
       accept_language_(std::move(accept_language)),
       enable_gpc_(enable_gpc),
       strip_link_trackers_(strip_link_trackers),
-      platform_version_(std::move(platform_version)) {}
+      platform_version_(std::move(platform_version)),
+      chrome_major_(std::move(chrome_major)) {}
 
 cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
     CefRefPtr<CefBrowser> /*browser*/,
@@ -74,7 +104,7 @@ cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
   }
   if (!platform_version_.empty()) {
     headers.erase("Sec-CH-UA");
-    headers.emplace("Sec-CH-UA", "\"Not.A/Brand\";v=\"99\", \"Chromium\";v=\"136\", \"Google Chrome\";v=\"136\"");
+    headers.emplace("Sec-CH-UA", BuildDynamicGreaseSecChUa(chrome_major_));
     headers.erase("Sec-CH-UA-Mobile");
     headers.emplace("Sec-CH-UA-Mobile", "?0");
     headers.erase("Sec-CH-UA-Platform");

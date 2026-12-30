@@ -28,8 +28,11 @@ int RunLinoHost(const std::filesystem::path& exe_dir) {
   }
   main_window.Show();
 
-  // In full Windows CEF build, CefExecuteProcess / CefInitialize / CefRunMessageLoop run here
-  // with LinoCefApp and cef_settings_t.chrome_runtime = true.
+  // In full Windows CEF 159 build, CefExecuteProcess / CefInitialize / CefRunMessageLoop run here
+  // with LinoCefApp and CefWindowInfo.runtime_style = CEF_RUNTIME_STYLE_CHROME.
+  CefWindowInfo window_info;
+  window_info.runtime_style = CEF_RUNTIME_STYLE_CHROME;
+  (void)window_info;
   auto app = std::make_shared<lino::LinoCefApp>();
   (void)app;
 

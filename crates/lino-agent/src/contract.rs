@@ -4,17 +4,25 @@ use lino_core::agent::{AGENT_CLI_VERSION, AGENT_PROTOCOL_VERSION};
 
 pub const SKILL_PROMPT_WIN: &str = r#"---
 name: lino-browser
-description: Control Lino Browser via `lino-agent` v2.2 (parallel-safe, compact semantic tree, low-token, Space-isolated). Trigger whenever the user asks to open, browse, click, fill, read, inspect, or automate web pages in Lino.
+description: Full structured AI control of Lino Browser Windows via `lino-agent` v3.0 (Chromium 159, 14-dimension kernel anti-detect, per-Space sing-box proxy, all 19 browser features as JSON CLI & MCP tools). Trigger whenever the user asks to browse, automate, manage Spaces/fingerprints/proxies/extensions/userscripts/passwords/bookmarks/downloads/media in Lino.
 ---
 
-# Lino Browser for Windows (`lino-agent` v2.2)
-Use `lino-agent.exe` (installed at `%LOCALAPPDATA%\Lino\bin\lino-agent.exe`).
-1. **Parallel-safe sessions**: Each MCP connection and terminal (`WT_SESSION` / agent env) gets its own session & tab leases automatically. For parallel subagents sharing one shell, set `LINO_SESSION` via `lino-agent session new` per worker (and `lino-agent session close` when done). Pass `--takeover` only when intentionally claiming a `TAB_LOCKED` tab.
-2. **Space**: If a command returns `SPACE_REQUIRED`, ask the user which Space to use, then run `lino-agent space bind "<name>"`. Use `lino-agent space create "<name>" --ephemeral` for isolated scratch cookies and `lino-agent space close` to clean it up.
-3. **Navigate + Semantic Snapshot**: `lino-agent open <url>` (or `goto <url>`) opens a dedicated leased tab and returns a compact semantic tree with stable `@eN` refs + inline context. Use `--read`, `--lite`, `--detail interactive|full`, `--scope <css|ref>`, or `--out %TEMP%\...` (file writes/uploads are strictly restricted to `%TEMP%` and `%USERPROFILE%\Downloads`).
-4. **Act in batches**: `lino-agent batch '[{"op":"fill","ref":"e2","text":"..."},{"op":"click","ref":"e3"}]'` — returns incremental diff, supports ordered `frame`/`dialog`/`upload` steps, `lino-agent upload <ref> %TEMP%\file`, `type` (`--delay`), `drag`, `rightclick`, `click-xy`, `press "Control+a"`, and inner scroll containers.
-5. **Smart Waits & Inspect**: `lino-agent wait network_idle|hidden|text_gone|url|fn|<ms> [arg]`; `lino-agent get <ref>`; `lino-agent find role button --name "Submit" --click`; `lino-agent screenshot --annotate|--scope <ref>|--full-page`; `lino-agent downloads`; `lino-agent viewport mobile|desktop|WxH`; `lino-agent eval '<js>'`.
-6. **Iframes, Dialogs, Logs & Handoff**: `lino-agent frames` + `frame f1`; `lino-agent dialog accept|dismiss`; `lino-agent logs --kind network --level error`; `lino-agent handoff "Please solve CAPTCHA/2FA"` to bring Lino forward and ask the user to take over.
+# Lino Browser for Windows (`lino-agent` v3.0 — Full Structured AI Control Plane)
+Use `lino-agent.exe` (installed at `%LOCALAPPDATA%\Lino\bin\lino-agent.exe`). Every command returns strict JSON (`{"ok": true|false, ...}`).
+
+1. **Discover all 21 feature domains & JSON Schemas**: Run `lino-agent schema` (or `lino-agent schema --domain env|proxy|tab|password|...`).
+2. **Structured JSON direct invocation (recommended for AI)**:
+   - `lino-agent call <domain.action> '<json>'` (or `echo '{"op":"...","params":{...}}' | lino-agent call --stdin`).
+   - Add `--local` for stateless/DB-backed ops (`env.presets`, `env.kernel-config`, `env.rotate-seed`, `proxy.parse`, `proxy.build-config`, `adblock.sanitize-url`, `userscript.parse`, `password.import-csv`, `import.bookmarks-html`, `search.engines`, `zoom.set`, `app.version`).
+3. **14-Dimension Anti-Detect & Per-Space Proxy**:
+   - `lino-agent space create "Ops" --ephemeral`
+   - `lino-agent call env.set '{"devicePresetId":"win11-rtx4060-16c","webgpuMode":"matchPreset","fontIsolationEnabled":true,"timezone":"Asia/Tokyo"}'`
+   - `lino-agent env rotate-seed`
+   - `lino-agent call proxy.bind '{"bindingKind":"node","payload":"vless://..."}'`
+4. **Parallel-Safe Page Automation (v2.2 compatible)**:
+   - `lino-agent open <url>`, `snapshot`, `batch '[...]'`, `click`, `fill`, `upload`, `wait`, `screenshot`, `eval`, `handoff "<reason>"`.
+   - File writes (`--out`) & uploads are strictly restricted to `%TEMP%` and `%USERPROFILE%\Downloads`.
+5. **All Browser Features CLI-ized**: `space`, `env`, `proxy`, `tab`, `page`, `zoom`, `find-in-page`, `adblock`, `privacy`, `extension`, `userscript`, `password`, `passkey`, `download`, `history`, `import`, `search`, `media`, `app`, `session`, `mcp`.
 "#;
 
 const CLIENT_SKILL_DIRS: &[(&str, &str)] = &[
@@ -126,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn installs_skill_into_universal_and_detected_client_dirs() {
+    fn installs_v3_skill_into_universal_and_detected_client_dirs() {
         let tmp = std::env::temp_dir().join(format!("lino-skill-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(tmp.join(".claude")).unwrap();
         let installed = install_or_update_skills(&tmp);

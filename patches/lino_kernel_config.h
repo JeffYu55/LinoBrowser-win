@@ -120,8 +120,8 @@ struct SpaceKernelConfig {
   std::string accept_language;
   std::string user_agent;
   std::string platform_version = "15.0.0";
-  std::string chrome_major = "136";
-  std::string chrome_full_version = "136.0.7103.114";
+  std::string chrome_major = "159";
+  std::string chrome_full_version = "159.0.8154.113";
   uint32_t hardware_concurrency = 0;
   uint32_t device_memory = 0;
   uint32_t max_touch_points = 0;

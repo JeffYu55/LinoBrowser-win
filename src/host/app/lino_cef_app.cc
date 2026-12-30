@@ -14,8 +14,8 @@ void LinoCefApp::OnBeforeCommandLineProcessing(
     CefRefPtr<CefCommandLine> command_line) {
   if (!command_line) return;
 
-  // Enable Chromium Chrome Runtime for full MV3 ExtensionSystem per CefRequestContext.
-  command_line->AppendSwitch("enable-chrome-runtime");
+  // CEF 159 uses Chrome Bootstrap by default (legacy --enable-chrome-runtime was removed);
+  // per-window Chrome Style (`CEF_RUNTIME_STYLE_CHROME`) activates full MV3 ExtensionSystem per Space.
   command_line->AppendSwitch("site-per-process");
 
   // Strip Blink AutomationControlled / navigator.webdriver automation markers at kernel startup.

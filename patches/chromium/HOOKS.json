@@ -1,6 +1,6 @@
 {
-  "chromiumVersion": "136.0.7103.114",
-  "cefBranch": "7103",
+  "chromiumVersion": "159.0.8154.113",
+  "cefBranch": "8154",
   "moduleTargetDir": "third_party/blink/renderer/core/lino",
   "moduleFiles": [
     "lino_kernel_config.h",

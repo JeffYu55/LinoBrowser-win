@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "3.0.0",
+  "cliVersion": "3.0",
+  "protocolVersion": 3,
+  "backwardsCompatibleProtocol": 2,
+  "chromiumMajor": "159",
+  "chromiumVersion": "159.0.8154.113",
+  "cefBranch": "8154",
+  "ipcEndpoint": "\\\\.\\pipe\\lino-agent",
+  "invocationModes": {
+    "subcommand": "lino-agent <domain> <action> [--flags]",
+    "structuredJson": "lino-agent call <domain.action> '<json_params>'",
+    "stdinJson": "lino-agent call --stdin",
+    "mcpStdio": "lino-agent mcp"
+  },
+  "domains": [
+    { "domain": "schema", "feature": "AI Self-Discovery", "actions": ["get"], "offlineCapable": true },
+    { "domain": "session", "feature": "Parallel Agent Sessions", "actions": ["new", "info", "list", "close"], "offlineCapable": false },
+    { "domain": "space", "feature": "Multi-Space Isolation", "actions": ["list", "get", "create", "update", "bind", "delete", "close"], "offlineCapable": true },
+    { "domain": "env", "feature": "14-Dimension Kernel Anti-Detect", "actions": ["presets", "get", "set", "rotate-seed", "kernel-config"], "offlineCapable": true },
+    { "domain": "proxy", "feature": "Per-Space sing-box Proxy & Chains", "actions": ["parse", "list", "add", "remove", "chain-create", "bind", "status", "build-config", "test", "geoip"], "offlineCapable": true },
+    { "domain": "tab", "feature": "Tabs, Pinned Folders, Split & 3-State Freeze", "actions": ["list", "open", "activate", "close", "reopen", "pin", "fav", "freeze", "unfreeze", "discard", "split", "unsplit", "folder-create", "folder-toggle"], "offlineCapable": true },
+    { "domain": "page", "feature": "Page Observation & Batched Automation", "actions": ["open", "goto", "snapshot", "batch", "click", "fill", "type", "drag", "rightclick", "click-xy", "press", "upload", "wait", "get", "find", "screenshot", "viewport", "eval", "frames", "frame", "dialog", "logs", "handoff"], "offlineCapable": false },
+    { "domain": "zoom", "feature": "Per-Host Page Zoom", "actions": ["get", "set", "in", "out", "reset"], "offlineCapable": true },
+    { "domain": "find-in-page", "feature": "Find in Page (mark.js)", "actions": ["search", "next", "prev", "clear"], "offlineCapable": false },
+    { "domain": "adblock", "feature": "AdBlock (adblock-rust) & Link Sanitizer", "actions": ["status", "set", "allow-domain", "disallow-domain", "check", "sanitize-url"], "offlineCapable": true },
+    { "domain": "privacy", "feature": "Cookies, GPC & Site Data", "actions": ["get", "set", "clear-data"], "offlineCapable": true },
+    { "domain": "extension", "feature": "Per-Space Chrome MV3 Extensions", "actions": ["list", "install", "enable", "disable", "remove"], "offlineCapable": true },
+    { "domain": "userscript", "feature": "Userscripts (.user.js)", "actions": ["list", "parse", "install", "enable", "disable", "remove", "match-check"], "offlineCapable": true },
+    { "domain": "password", "feature": "Windows DPAPI Password Vault & CSV", "actions": ["list", "save", "delete", "import-csv", "export-csv", "autofill-match"], "offlineCapable": true },
+    { "domain": "passkey", "feature": "Hybrid Passkeys (lino-cable BLE)", "actions": ["status", "start-qr", "cancel"], "offlineCapable": false },
+    { "domain": "download", "feature": "Per-Space Downloads Manager", "actions": ["list", "pause", "resume", "cancel", "reveal"], "offlineCapable": false },
+    { "domain": "history", "feature": "Per-Space Browsing History", "actions": ["search", "record", "clear"], "offlineCapable": true },
+    { "domain": "import", "feature": "Windows Browser & HTML Bookmark Importer", "actions": ["detect", "bookmarks-html", "bookmarks-chromium", "browser"], "offlineCapable": true },
+    { "domain": "search", "feature": "Search Engines & Omnibox", "actions": ["engines", "url", "omnibox"], "offlineCapable": true },
+    { "domain": "media", "feature": "Floating Media Player & Picture-in-Picture", "actions": ["status", "play-pause", "mute", "pip", "seek"], "offlineCapable": false },
+    { "domain": "app", "feature": "Settings, Shortcuts, Onboarding & Updates", "actions": ["version", "info", "check-update", "shortcuts", "onboarding-status", "settings-get", "settings-set"], "offlineCapable": true }
+  ]
+}

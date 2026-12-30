@@ -88,7 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {section === "general" && (
             <div className="space-y-3 text-neutral-300">
-              <div>Version: <strong className="text-white">1.7.7 (Windows x64)</strong></div>
+              <div>Version: <strong className="text-white">1.7.7 (Windows x64 · Chromium 159 / CEF 8154)</strong></div>
               <div>Default Browser: Registered under <code>HKCU\Software\Clients\StartMenuInternet\LinoBrowser</code></div>
               <div>Auto-Update Channel: GitHub Releases EdDSA-verified manifest (<code>appcast-win.json</code>)</div>
               <div>Languages: English / 简体中文（1,297 synced strings）</div>
@@ -342,9 +342,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
 
           {section === "agent" && (
-            <div className="space-y-2 text-neutral-300">
-              <div>CLI &amp; MCP Contract: <code className="text-sky-300">lino-agent.exe v2.2</code> (protocol 2)</div>
-              <div>IPC Endpoint: <code>\\.\pipe\lino-agent</code> (current-user DACL)</div>
+            <div className="space-y-2.5 text-neutral-300">
+              <div>CLI &amp; MCP Control Plane: <code className="text-sky-300">lino-agent.exe v3.0</code> (protocol 3 · 21 domains / all 19 features · v2.2 compatible)</div>
+              <div>Structured AI Invocation: <code>lino-agent call &lt;domain.action&gt; &apos;&#123;...&#125;&apos;</code> / <code>lino-agent schema</code></div>
+              <div>IPC Endpoint: <code>\\.\pipe\lino-agent</code> (current-user DACL) + offline <code>--local</code> mode</div>
               <div>Setup Command: <code>lino-agent.exe setup</code></div>
             </div>
           )}

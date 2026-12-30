@@ -31,6 +31,16 @@ inline CefRefPtr<CefValue> CefParseJSON(const CefString&, int) {
 
 constexpr int JSON_PARSER_RFC = 0;
 
+enum cef_runtime_style_t {
+  CEF_RUNTIME_STYLE_DEFAULT = 0,
+  CEF_RUNTIME_STYLE_CHROME = 1,
+  CEF_RUNTIME_STYLE_ALLOY = 2,
+};
+
+struct CefWindowInfo {
+  cef_runtime_style_t runtime_style = CEF_RUNTIME_STYLE_CHROME;
+};
+
 struct CefRequestContextSettings {
   CefString cache_path;
   bool persist_session_cookies = true;

@@ -513,16 +513,47 @@ std::vector<VirtualMediaDevice> BuildVirtualMediaDevices(
 }
 
 UaClientHintsHeaders BuildUserAgentClientHints(const SpaceKernelConfig& cfg) {
-  const std::string major = cfg.chrome_major.empty() ? "136" : cfg.chrome_major;
-  const std::string full = cfg.chrome_full_version.empty() ? "136.0.7103.114" : cfg.chrome_full_version;
+  const std::string major = cfg.chrome_major.empty() ? "159" : cfg.chrome_major;
+  const std::string full = cfg.chrome_full_version.empty() ? "159.0.8154.113" : cfg.chrome_full_version;
   const std::string plat_ver = cfg.platform_version.empty()
                                    ? (cfg.is_windows_11 ? "15.0.0" : "10.0.0")
                                    : cfg.platform_version;
 
+  // Upstream Chromium `GenerateBrandVersionList` dynamic GREASE algorithm
+  // (components/embedder_support/user_agent_utils.cc)
+  static constexpr std::array<char, 11> kGreasyChars = {
+      ' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_'};
+  static constexpr std::array<const char*, 3> kGreasyVersions = {"8", "99", "24"};
+  static constexpr std::array<std::array<size_t, 3>, 6> kOrders = {{
+      {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}
+  }};
+
+  const size_t seed = static_cast<size_t>(std::strtoul(major.c_str(), nullptr, 10));
+  const size_t effective_seed = (seed == 0) ? 159u : seed;
+  std::string grease_brand = "Not";
+  grease_brand.push_back(kGreasyChars[effective_seed % kGreasyChars.size()]);
+  grease_brand.push_back('A');
+  grease_brand.push_back(kGreasyChars[(effective_seed + 1) % kGreasyChars.size()]);
+  grease_brand += "Brand";
+  const std::string grease_ver = kGreasyVersions[effective_seed % kGreasyVersions.size()];
+  const std::string grease_full = grease_ver + ".0.0.0";
+
+  const std::array<std::string, 3> short_brands = {
+      "\"" + grease_brand + "\";v=\"" + grease_ver + "\"",
+      "\"Chromium\";v=\"" + major + "\"",
+      "\"Google Chrome\";v=\"" + major + "\"",
+  };
+  const std::array<std::string, 3> full_brands = {
+      "\"" + grease_brand + "\";v=\"" + grease_full + "\"",
+      "\"Chromium\";v=\"" + full + "\"",
+      "\"Google Chrome\";v=\"" + full + "\"",
+  };
+  const auto& order = kOrders[effective_seed % kOrders.size()];
+
   UaClientHintsHeaders h;
-  h.sec_ch_ua = "\"Not.A/Brand\";v=\"99\", \"Chromium\";v=\"" + major + "\", \"Google Chrome\";v=\"" + major + "\"";
+  h.sec_ch_ua = short_brands[order[0]] + ", " + short_brands[order[1]] + ", " + short_brands[order[2]];
   h.sec_ch_ua_full_version_list =
-      "\"Not.A/Brand\";v=\"99.0.0.0\", \"Chromium\";v=\"" + full + "\", \"Google Chrome\";v=\"" + full + "\"";
+      full_brands[order[0]] + ", " + full_brands[order[1]] + ", " + full_brands[order[2]];
   h.sec_ch_ua_mobile = "?0";
   h.sec_ch_ua_platform = "\"Windows\"";
   h.sec_ch_ua_platform_version = "\"" + plat_ver + "\"";

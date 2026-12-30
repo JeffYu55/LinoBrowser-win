@@ -7,6 +7,11 @@ on:
         description: "Runner label (e.g. self-hosted or windows-latest-16-cores)"
         required: false
         default: "self-hosted"
+      auto_resolve_latest:
+        description: "Auto-resolve latest upstream stable Chromium/CEF from SpotifyCDN before building"
+        type: boolean
+        required: false
+        default: true
   push:
     paths:
       - "patches/**"
@@ -22,10 +27,14 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - name: Build & archive patched CEF Chrome-Runtime distribution
+      - name: Build & archive patched CEF Chrome-Style distribution
         shell: pwsh
         run: |
-          .\scripts\cef\build_patched_cef.ps1 -OutDir "$PWD\out"
+          if ("${{ inputs.auto_resolve_latest }}" -eq "true") {
+            .\scripts\cef\build_patched_cef.ps1 -OutDir "$PWD\out" -AutoResolveLatest
+          } else {
+            .\scripts\cef\build_patched_cef.ps1 -OutDir "$PWD\out"
+          }
       - name: Publish prebuilt CEF kernel to GitHub Release
         shell: pwsh
         env:

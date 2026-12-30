@@ -1,6 +1,34 @@
 # Lino Browser for Windows
 
-> Windows 10/11 原生独立仓库：基于魔改 **Chromium / CEF Chrome Runtime**、**Rust 核心引擎 (`lino-core`)**、**`sing-box.exe` 按 Space 隔离代理**、**内核级指纹与字体隔离**、**完整 Chrome 扩展按 Space 隔离** 以及 100% 协议兼容的 **`lino-agent.exe` v2.2 CLI / MCP**。
+> Windows 10/11 原生独立仓库：基于最新稳定版魔改 **Chromium 159（`159.0.8154.113` / CEF `8154` Chrome-Style）**、**14 维 C++20 内核级反检测伪装**、**Rust 核心引擎 (`lino-core`)**、**`sing-box.exe` 按 Space 隔离代理**、**按 Space 隔离的完整 Chrome MV3 扩展**，以及将**全部 19 个功能彻底 CLI 化、支持 AI 结构化直调的 `lino-agent.exe` v3.0 CLI / MCP 控制平面**。
+
+## 全功能 AI 结构化 CLI (`lino-agent.exe` v3.0)
+
+所有浏览器能力均可通过标准 JSON CLI 或 MCP 直接调用，且 100% 向下兼容 v2.2 协议：
+
+```bash
+# 1. 自发现全部 21 个功能域与 JSON Schema
+lino-agent schema
+
+# 2. AI 推荐单参数结构化调用（支持 --local 离线直连 SQLite/引擎执行，也支持 --stdin）
+lino-agent call env.presets --local
+lino-agent call env.set '{"spaceId":"...","devicePresetId":"win11-rtx4060-16c","webgpuMode":"matchPreset"}' --local
+lino-agent call env.rotate-seed '{"spaceId":"..."}' --local
+lino-agent call proxy.build-config '{"payload":"vless://..."}' --local
+lino-agent call adblock.sanitize-url '{"url":"https://example.com/?fbclid=123&ok=1"}' --local
+
+# 3. 启动 stdio MCP 服务（自动导出全部 21 个带完整 inputSchema 的 MCP Tool）
+lino-agent mcp
+```
+
+完整 Schema 定义见 [resources/schemas/lino-cli-schema.json](resources/schemas/lino-cli-schema.json)。
+
+## 自动追随最新 Chromium / CEF 稳定内核
+
+```bash
+# 查询上游 SpotifyCDN 最新稳定版 CEF/Chromium 并自动更新 patches/CHROMIUM_VERSION 与 HOOKS.json
+python3 scripts/cef/resolve_latest_cef.py --channel stable --platform windows64 --write
+```
 
 ## 核心能力（Windows 版首期聚焦）
 

@@ -1,4 +1,4 @@
-# Patched Chromium 136 / CEF 7103 Anti-Detect Kernel Integration Guide (14 Dimensions)
+# Patched Chromium 159 / CEF 8154 Anti-Detect Kernel Integration Guide (14 Dimensions)
 
 Lino Browser Windows achieves **100% C++ Blink/Content/DirectWrite kernel-level multi-Space fingerprint isolation** with zero JS prototype monkey-patching (`Function.prototype.toString`, `Object.getOwnPropertyDescriptor`, cross-realm `iframe`, and `Error.stack` probes see untouched native V8 C++ builtins).
 

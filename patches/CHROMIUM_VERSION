@@ -1,3 +1,6 @@
-CEF_BRANCH=7103
-CHROMIUM_VERSION=136.0.7103.114
-CEF_ARTIFACT_TAG=cef-kernel-136.0.7103.114
+CEF_BRANCH=8154
+CHROMIUM_MAJOR=159
+CHROMIUM_VERSION=159.0.8154.113
+CEF_ARTIFACT_TAG=cef-kernel-159.0.8154.113
+CEF_REPO_URL=https://github.com/chromiumembedded/cef
+CEF_AUTOMATE_URL=https://raw.githubusercontent.com/chromiumembedded/cef/master/tools/automate/automate-git.py

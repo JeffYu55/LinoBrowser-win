@@ -29,8 +29,8 @@ int main() {
     "languages": ["en-US", "en"],
     "acceptLanguage": "en-US,en;q=0.9",
     "platformVersion": "15.0.0",
-    "chromeMajor": "136",
-    "chromeFullVersion": "136.0.7103.114",
+    "chromeMajor": "159",
+    "chromeFullVersion": "159.0.8154.113",
     "hardwareConcurrency": 16,
     "deviceMemory": 8,
     "maxTouchPoints": 0,
@@ -203,6 +203,18 @@ int main() {
   auto ch_jp = BuildUserAgentClientHints(*jp);
   assert(ch_us.sec_ch_ua_platform_version == "\"15.0.0\"");
   assert(ch_jp.sec_ch_ua_platform_version == "\"10.0.0\"");
+  // Dynamic Chromium GREASE verification for Chrome 159:
+  // 159 % 11 = 5 ('/'), 160 % 11 = 6 (')') -> "Not/A)Brand"; 159 % 3 = 0 -> "8"; 159 % 6 = 3 -> {1,2,0}
+  assert(ch_us.sec_ch_ua == "\"Chromium\";v=\"159\", \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\"");
+  assert(ch_us.sec_ch_ua_full_version_list ==
+         "\"Chromium\";v=\"159.0.8154.113\", \"Google Chrome\";v=\"159.0.8154.113\", \"Not/A)Brand\";v=\"8.0.0.0\"");
+  // Verify milestone bump (160) automatically rotates GREASE brand, version, and permutation order!
+  SpaceKernelConfig cfg_160 = *us;
+  cfg_160.chrome_major = "160";
+  cfg_160.chrome_full_version = "160.0.8190.12";
+  auto ch_160 = BuildUserAgentClientHints(cfg_160);
+  assert(ch_160.sec_ch_ua != ch_us.sec_ch_ua);
+  assert(ch_160.sec_ch_ua.find("160") != std::string::npos);
   assert(ShouldHideAutomationWebdriver(*us));
 
   const uint64_t quota_us = ResolveStorageQuotaBytes(*us, "browserleaks.com");

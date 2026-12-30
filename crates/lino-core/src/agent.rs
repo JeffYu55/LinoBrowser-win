@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-pub const AGENT_CLI_VERSION: &str = "2.2";
-pub const AGENT_PROTOCOL_VERSION: u32 = 2;
+pub const AGENT_CLI_VERSION: &str = "3.0";
+pub const AGENT_PROTOCOL_VERSION: u32 = 3;
+pub const AGENT_MIN_PROTOCOL_VERSION: u32 = 2;
 pub const AGENT_PIPE_NAME: &str = r"\\.\pipe\lino-agent";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -250,17 +251,17 @@ pub fn diff_snapshots(previous: &str, current: &str) -> Value {
     })
 }
 
-/// Validates incoming NDJSON request envelope against protocol v2.2 contract.
+/// Validates incoming NDJSON request envelope against protocol v2.2/v3.0 contract.
 pub fn validate_request_protocol(req: &Value) -> Result<(), AgentError> {
     let proto = req
         .get("protocol_version")
         .and_then(Value::as_u64)
         .unwrap_or(0) as u32;
-    if proto < AGENT_PROTOCOL_VERSION {
+    if proto < AGENT_MIN_PROTOCOL_VERSION {
         return Err(AgentError {
             code: AgentErrorCode::CliOutdated,
             message: format!(
-                "lino-agent CLI is outdated (requires v{AGENT_CLI_VERSION}+, protocol {AGENT_PROTOCOL_VERSION}). Run `lino-agent.exe setup`."
+                "lino-agent CLI is outdated (requires v2.2+/v{AGENT_CLI_VERSION}, protocol >= {AGENT_MIN_PROTOCOL_VERSION}). Run `lino-agent.exe setup`."
             ),
             required_version: Some(AGENT_CLI_VERSION.into()),
             update_command: Some("lino-agent.exe setup".into()),
