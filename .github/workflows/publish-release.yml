@@ -1,0 +1,82 @@
+name: Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.7.7)"
+        required: true
+        default: "v1.7.7"
+      run_id:
+        description: "Workflow run ID containing lino-browser-win64-release artifact"
+        required: true
+        default: "52757661855"
+      prerelease:
+        description: "Mark as prerelease"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-release:
+    name: Publish Public Windows Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download verified Windows x64 build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release_assets
+          gh run download "${{ inputs.run_id }}" \
+            -R "${{ github.repository }}" \
+            -n lino-browser-win64-release \
+            -D release_assets
+          cd release_assets
+          sha256sum Lino-Browser-*.exe Lino-Browser-*.zip > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release_notes.md <<'EOF'
+          ## Lino Browser for Windows v1.7.7 (Windows x64)
+
+          首个通过 GitHub `windows-latest` 全量真机编译与自动化测试的公开 Windows 发行版。
+
+          ### 下载说明
+          - **`Lino-Browser-1.7.7-win64-setup.exe`**（~155 MB）：标准 NSIS 安装程序（支持中/英文向导、自动创建快捷方式、注册默认浏览器并安装 `lino-agent.exe`）。
+          - **`Lino-Browser-1.7.7-win64-portable.zip`**（~215 MB）：免安装便携版，解压后直接双击 `Lino.exe` 运行。
+          - **`SHA256SUMS.txt`**：SHA-256 完整性校验文件。
+
+          ### 本版包含核心组件与特性
+          - **浏览器内核**：官方稳定版 CEF `158.0.7`（Chromium `158.0.8127.108`，Chrome-Style Runtime，支持按 Space 隔离存储与完整 Chrome MV3 扩展）
+          - **Rust 核心引擎 (`lino_core.lib` + `lino_cable.lib`)**：SQLite WAL 持久化、`adblock-rust 0.14` 广告拦截与追踪参数剥离、Windows DPAPI 加密密码库、WinRT BLE 混合二维码 Passkey、Chrome/Edge/Brave/Firefox 一键导入
+          - **按 Space 独立代理**：内置精简版 `sing-box.exe` v1.14.7（VLESS/Reality/uTLS、VMess、Trojan、SS、Hy2、TUIC、多跳链与 Fail-Closed 防直连泄露）
+          - **零重启 Space 热更新**：支持运行时热创建、热修改与热删除 Space（自动强关标签、停代理、清盘并实时刷新 UI）
+          - **全功能 AI Agent CLI & MCP (`lino-agent.exe` v3.0)**：21 个结构化功能域、`lino-agent schema` 自发现、`lino-agent call` 单参数直调与 21 个 stdio MCP Tools（兼容 v2.2 协议）
+
+          > **提示**：开源社区版暂未购置商业代码签名证书，Windows SmartScreen 首次提示时选择「更多信息 → 仍要运行」即可。如需启用 14 维 C++ 内核级底层字体/Canvas/WebGL/Audio Hook，可通过仓库 Track B 工作流（`build-cef-kernel.yml`）接入自建 Windows 构建机编译魔改内核。
+          EOF
+
+          EXTRA_FLAGS=()
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+
+          gh release create "${{ inputs.tag }}" \
+            release_assets/Lino-Browser-*.exe \
+            release_assets/Lino-Browser-*.zip \
+            release_assets/SHA256SUMS.txt \
+            -R "${{ github.repository }}" \
+            --title "Lino Browser for Windows ${{ inputs.tag }}" \
+            --notes-file release_notes.md \
+            --clobber \
+            "${EXTRA_FLAGS[@]}"
