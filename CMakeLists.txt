@@ -44,11 +44,14 @@ if(WIN32 AND NOT LINO_USE_STUB_CEF)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/host
         ${CEF_ROOT}
     )
+    message(STATUS "Lino CMake config: LINO_PATCHED_CEF=${LINO_PATCHED_CEF}")
     target_compile_definitions(Lino PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
         LINO_CHROME_RUNTIME=1
-        $<$<BOOL:${LINO_PATCHED_CEF}>:LINO_PATCHED_CEF=1>
     )
+    if(LINO_PATCHED_CEF)
+        target_compile_definitions(Lino PRIVATE LINO_PATCHED_CEF=1)
+    endif()
     if(MSVC)
         target_compile_options(Lino PRIVATE /EHsc /W3 /MD)
     endif()

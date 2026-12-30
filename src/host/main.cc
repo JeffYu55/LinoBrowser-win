@@ -113,8 +113,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int) {
   settings.no_sandbox = 1;
   const auto root_cache = data_dir / "CefRoot";
   std::filesystem::create_directories(root_cache, ec);
-  CefString(&settings.root_cache_path) = root_cache.string();
-  CefString(&settings.locale) = "en-US";
+  lino::SetCefStringField(settings.root_cache_path, root_cache.string());
+  lino::SetCefStringField(settings.locale, "en-US");
 
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {
     lino_core_shutdown();

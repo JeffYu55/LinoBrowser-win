@@ -27,7 +27,7 @@ bool LinoCefClient::OnBeforePopup(
     int /*popup_id*/,
     const CefString& target_url,
     const CefString& /*target_frame_name*/,
-    WindowOpenDisposition /*target_disposition*/,
+    CefLifeSpanHandler::WindowOpenDisposition /*target_disposition*/,
     bool /*user_gesture*/,
     const CefPopupFeatures& /*popupFeatures*/,
     CefWindowInfo& /*windowInfo*/,

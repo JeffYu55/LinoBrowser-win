@@ -183,6 +183,7 @@ struct CefRequestHandler : CefBaseRefCounted {
 };
 
 struct CefLifeSpanHandler : CefBaseRefCounted {
+  using WindowOpenDisposition = ::WindowOpenDisposition;
   virtual bool OnBeforePopup(
       CefRefPtr<CefBrowser>,
       CefRefPtr<CefFrame>,

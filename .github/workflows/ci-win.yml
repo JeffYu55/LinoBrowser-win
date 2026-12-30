@@ -195,10 +195,11 @@ jobs:
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
           $patchedFlag = if ("${{ steps.fetch_cef.outputs.cef_mode }}" -eq "patched") { "ON" } else { "OFF" }
+          Write-Host "Configuring CMake with LINO_PATCHED_CEF=$patchedFlag (cef_mode=${{ steps.fetch_cef.outputs.cef_mode }})"
           cmake -B build -A x64 `
-            -DCEF_ROOT="$PWD/third_party/cef" `
-            -DLINO_CORE_LIB_DIR="$PWD/target/release" `
-            -DLINO_PATCHED_CEF=$patchedFlag
+            "-DCEF_ROOT=$PWD/third_party/cef" `
+            "-DLINO_CORE_LIB_DIR=$PWD/target/release" `
+            "-DLINO_PATCHED_CEF=$patchedFlag"
           cmake --build build --config Release --target Lino -- /m
 
       - name: Stage runtime bundle & verify Lino.exe + Package NSIS Installer

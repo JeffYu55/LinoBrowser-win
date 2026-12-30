@@ -51,7 +51,8 @@ inline std::string ToStdString(const CefString& s) {
 }
 
 inline void SetCefStringField(cef_string_t& dst, const std::string& val) {
-  CefString(&dst) = val;
+  CefString tmp(&dst);
+  tmp = val;
 }
 
 }  // namespace lino
