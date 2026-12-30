@@ -67,6 +67,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
+          cache: false
       - name: Build slim Windows x64 sing-box.exe
         shell: bash
         run: ./scripts/build-sing-box.sh
@@ -143,12 +144,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $tag = (Select-String -Path patches/CHROMIUM_VERSION -Pattern '^CEF_ARTIFACT_TAG=(.+)$').Matches.Groups[1].Value.Trim()
           gh release download $tag -p "lino-cef-win64-*.tar.zst" -D third_party
-          New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
           $arc = Get-ChildItem third_party/lino-cef-win64-*.tar.zst | Select-Object -First 1
-          tar --zstd -xf $arc.FullName -C third_party/cef --strip-components=1
-          echo "has_cef=true" >> $env:GITHUB_OUTPUT
+          if ($null -ne $arc) {
+            New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
+            tar --zstd -xf $arc.FullName -C third_party/cef --strip-components=1
+            if (Test-Path "third_party/cef/cmake/FindCEF.cmake") {
+              echo "has_cef=true" >> $env:GITHUB_OUTPUT
+            }
+          }
 
       - name: Configure & Build C++20 Host
         shell: pwsh
