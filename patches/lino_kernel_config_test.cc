@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstring>
 #include <iostream>
+#include <set>
+#include <thread>
 #include <vector>
 
 using namespace lino::kernel;
@@ -85,6 +87,34 @@ int main() {
   assert(audio_a1 == audio_a2);
   assert(audio_a1 != audio_b);
 
-  std::cout << "All lino_kernel_config C++20 unit tests passed!\n";
+  // 5. 100-Space uniqueness + concurrent registry stress test
+  std::set<std::vector<uint8_t>> unique_canvases;
+  for (uint32_t s = 1; s <= 100; ++s) {
+    std::vector<uint8_t> buf(64 * 64 * 4, 128);
+    for (size_t i = 3; i < buf.size(); i += 4) buf[i] = 255;
+    FarbleRgbaBuffer(buf.data(), 64, 64, 0x9e3779b1u * s, "creepjs.test");
+    unique_canvases.insert(std::move(buf));
+  }
+  assert(unique_canvases.size() == 100);
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 4; ++t) {
+    threads.emplace_back([t]() {
+      for (int i = 0; i < 200; ++i) {
+        if (t == 0) {
+          SpaceKernelConfig cfg;
+          cfg.isolation_enabled = true;
+          cfg.fp_seed = static_cast<uint32_t>(i + 1);
+          KernelConfigRegistry::Instance().SetActiveConfig(cfg);
+        } else {
+          auto snap = KernelConfigRegistry::Instance().GetActiveConfig();
+          assert(snap != nullptr);
+        }
+      }
+    });
+  }
+  for (auto& th : threads) th.join();
+
+  std::cout << "All lino_kernel_config C++20 unit & concurrency tests passed!\n";
   return 0;
 }
