@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,6 +32,7 @@ char* lino_core_parse_proxy_subscription_json(const char* raw_payload);
 char* lino_core_parse_userscript_meta_json(const char* source);
 char* lino_core_import_bookmarks_html_json(const char* html);
 char* lino_core_import_passwords_csv_json(const char* csv_text);
+uint32_t lino_core_rotate_fp_seed(void);
 
 void lino_core_string_free(char* ptr);
 

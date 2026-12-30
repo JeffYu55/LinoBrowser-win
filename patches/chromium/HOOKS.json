@@ -10,54 +10,106 @@
   ],
   "hooks": [
     {
-      "id": "001-font-isolation-dwrite",
-      "repo": "chromium",
-      "files": [
-        "content/child/dwrite_font_proxy/dwrite_font_collection_proxy.cc",
-        "third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc",
-        "content/browser/font_access/font_enumeration_cache_win.cc"
-      ],
-      "symbol": "lino::kernel::IsFontAllowed"
-    },
-    {
-      "id": "002-per-space-farbling-canvas-audio",
-      "repo": "chromium",
-      "files": [
-        "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc",
-        "third_party/blink/renderer/core/html/canvas/html_canvas_element.cc",
-        "third_party/blink/renderer/modules/webaudio/audio_buffer.cc"
-      ],
-      "symbol": "lino::kernel::FarbleRgbaBuffer / FarbleAudioChannel"
-    },
-    {
-      "id": "003-native-fingerprint-webgl-hw-uadata",
-      "repo": "chromium",
-      "files": [
-        "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc",
-        "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc",
-        "third_party/blink/renderer/core/frame/navigator_device_memory.cc",
-        "third_party/blink/renderer/core/frame/navigator_ua_data.cc"
-      ],
-      "symbol": "lino::kernel::KernelConfigRegistry::Instance().GetActiveConfig()"
-    },
-    {
-      "id": "004-native-timezone-locale-serviceworker",
-      "repo": "chromium",
-      "files": [
-        "third_party/blink/renderer/core/timezone/timezone_controller.cc",
-        "third_party/blink/renderer/core/workers/worker_thread.cc"
-      ],
-      "symbol": "TimeZoneController::SetTimeZoneOverride"
-    },
-    {
-      "id": "005-cef-space-config-api",
+      "id": "001-cef-space-isolation-ipc",
       "repo": "cef",
       "files": [
         "include/cef_request_context.h",
         "libcef/browser/request_context_impl.h",
-        "libcef/browser/request_context_impl.cc"
+        "libcef/browser/request_context_impl.cc",
+        "libcef/browser/chrome/chrome_content_browser_client_cef.cc",
+        "libcef/renderer/content_renderer_client.cc"
       ],
-      "symbol": "CefRequestContext::SetLinoSpaceConfig"
+      "symbol": "CefRequestContext::SetLinoSpaceConfig + --lino-space-id/--lino-space-cfg"
+    },
+    {
+      "id": "002-font-isolation-dwrite-win10-win11-regional",
+      "repo": "chromium",
+      "files": [
+        "content/child/dwrite_font_proxy/dwrite_font_collection_proxy.cc",
+        "third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc",
+        "third_party/blink/renderer/modules/font_access/font_access.cc"
+      ],
+      "symbol": "lino::kernel::IsFontAllowed"
+    },
+    {
+      "id": "003-edge-aware-canvas2d-offscreencanvas-farbling",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc",
+        "third_party/blink/renderer/core/html/canvas/html_canvas_element.cc",
+        "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc"
+      ],
+      "symbol": "lino::kernel::FarbleRgbaBuffer"
+    },
+    {
+      "id": "004-webgl-limits-and-readpixels-farbling",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc"
+      ],
+      "symbol": "QueryWebGlStringParameter / QueryWebGlIntParameter / FarbleWebGlReadPixels"
+    },
+    {
+      "id": "005-webgpu-coherent-adapter-and-limits",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/webgpu/gpu.cc",
+        "third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc",
+        "third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc"
+      ],
+      "symbol": "lino::kernel::ResolveWebGpuAdapterProfile"
+    },
+    {
+      "id": "006-webaudio-idempotent-farbling",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/webaudio/audio_buffer.cc",
+        "third_party/blink/renderer/modules/webaudio/realtime_analyser.cc"
+      ],
+      "symbol": "lino::kernel::FarbleAudioChannel"
+    },
+    {
+      "id": "007-domrect-and-textmetrics-subpixel-perturbation",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/core/dom/element.cc",
+        "third_party/blink/renderer/core/dom/range.cc",
+        "third_party/blink/renderer/core/html/canvas/text_metrics.cc"
+      ],
+      "symbol": "lino::kernel::PerturbDomRect / PerturbTextMetricsWidth"
+    },
+    {
+      "id": "008-screen-and-css-mediavalues-coherence",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/core/frame/screen.cc",
+        "third_party/blink/renderer/core/frame/local_dom_window.cc",
+        "third_party/blink/renderer/core/css/media_values.cc"
+      ],
+      "symbol": "lino::kernel::ResolveScreenMetrics"
+    },
+    {
+      "id": "009-speech-voices-and-virtual-mediadevices",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/modules/speech/speech_synthesis.cc",
+        "third_party/blink/renderer/modules/mediastream/media_devices.cc"
+      ],
+      "symbol": "ResolveSpeechVoices / BuildVirtualMediaDevices"
+    },
+    {
+      "id": "010-navigator-uach-webdriver-quota-battery-timezone",
+      "repo": "chromium",
+      "files": [
+        "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc",
+        "third_party/blink/renderer/core/frame/navigator_device_memory.cc",
+        "third_party/blink/renderer/core/frame/navigator_ua_data.cc",
+        "third_party/blink/renderer/core/frame/navigator.cc",
+        "third_party/blink/renderer/modules/quota/storage_manager.cc",
+        "third_party/blink/renderer/modules/battery/battery_manager.cc",
+        "third_party/blink/renderer/core/timezone/timezone_controller.cc"
+      ],
+      "symbol": "BuildUserAgentClientHints / ShouldHideAutomationWebdriver / ResolveStorageQuotaBytes / ResolveBatteryState"
     }
   ]
 }

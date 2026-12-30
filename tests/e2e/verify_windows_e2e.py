@@ -46,14 +46,30 @@ FINGERPRINT_HTML = """<!doctype html>
     }
   } catch (_) {}
 
+  let webgpu = null;
+  try {
+    if (navigator.gpu) {
+      const adapter = await navigator.gpu.requestAdapter();
+      webgpu = adapter ? { vendor: adapter.info?.vendor, architecture: adapter.info?.architecture } : { disabled: true };
+    }
+  } catch (_) {}
+
+  const rectEl = document.getElementById('probe-output').getBoundingClientRect();
+  const rectInvariantOk = (rectEl.right === rectEl.left + rectEl.width) && (rectEl.bottom === rectEl.top + rectEl.height);
+
   const report = {
     canvasDataUrlLen: c.toDataURL().length,
     canvasHashPrefix: c.toDataURL().slice(-32),
     hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: navigator.deviceMemory,
+    webdriver: navigator.webdriver,
     languages: navigator.languages,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    screen: { width: screen.width, height: screen.height, availHeight: screen.availHeight, dpr: window.devicePixelRatio },
+    rectInvariantOk,
     gpc: navigator.globalPrivacyControl === true,
     webgl,
+    webgpu,
     nativeToStringIntact: /\\[native code\\]/.test(Function.prototype.toString.call(HTMLCanvasElement.prototype.toDataURL)),
   };
   document.getElementById('probe-output').textContent = JSON.stringify(report);

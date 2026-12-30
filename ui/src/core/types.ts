@@ -4,6 +4,12 @@ export interface SpaceEnvironmentView {
   isIsolationEnabled: boolean;
   devicePresetId: string;
   isEphemeral: boolean;
+  fpSeedHex: string;
+  webgpuMode: "matchPreset" | "disabled";
+  screenIsolationEnabled: boolean;
+  clientRectsFarblingEnabled: boolean;
+  mediaDevicesSpoofEnabled: boolean;
+  speechVoicesIsolationEnabled: boolean;
   timezoneLabel: string;
   languageLabel: string;
   fontIsolationEnabled: boolean;
@@ -107,6 +113,7 @@ export interface LinoNativeBridge {
   freezeTab(tabId: string): void;
   switchSpace(spaceId: string): void;
   updateSpaceEnv(spaceId: string, env: SpaceEnvironmentView): void;
+  rotateFpSeed?(): string;
   windowAction(action: "minimize" | "maximize" | "close"): void;
 }
 

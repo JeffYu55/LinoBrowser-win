@@ -50,6 +50,8 @@ jobs:
       - name: Run UI core unit tests
         working-directory: ui
         run: pnpm test
+      - name: Run isolated agent-runtime.js VM smoke test
+        run: node --test tests/js/agent_runtime_smoke.test.mjs
       - name: Build production UI bundle
         working-directory: ui
         run: pnpm build
@@ -102,6 +104,8 @@ jobs:
         run: |
           cl /std:c++20 /EHsc /W4 patches/lino_kernel_config.cc patches/lino_kernel_registry.cc patches/lino_kernel_config_test.cc /Fe:kernel_test.exe
           .\kernel_test.exe
+          cl /std:c++20 /EHsc /W4 /DLINO_CEF_STUB=1 /DLINO_CHROME_RUNTIME=1 /Isrc/host /Isrc/host/stubs tests/cpp/host_integration_test.cc src/host/app/lino_cef_app.cc src/host/client/lino_cef_client.cc src/host/downloads/download_handler.cc src/host/media/media_controller.cc src/host/scripts/page_script_injector.cc src/host/window/win_frame_window.cc src/host/space/space_context_manager.cc src/host/tabs/tab_lifecycle_manager.cc src/host/extensions/chrome_extension_host.cc src/host/network/lino_resource_handler.cc src/host/agent/agent_page_bridge.cc src/host/bridge/js_host_binding.cc src/host/bridge/ui_scheme_handler.cc /Fe:host_it.exe
+          .\host_it.exe
           python scripts/cef/apply_lino_hooks.py --self-test
           python tests/e2e/verify_windows_e2e.py --self-test
 

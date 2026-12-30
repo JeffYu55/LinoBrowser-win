@@ -206,6 +206,11 @@ pub unsafe extern "C" fn lino_core_import_passwords_csv_json(csv_text: *const c_
 }
 
 #[no_mangle]
+pub extern "C" fn lino_core_rotate_fp_seed() -> u32 {
+    crate::env::generate_rotated_fingerprint_seed()
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn lino_core_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {
         drop(CString::from_raw(ptr));

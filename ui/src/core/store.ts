@@ -11,6 +11,7 @@ export type ShellAction =
   | { type: "setOmnibox"; open: boolean }
   | { type: "setSettings"; open: boolean; section?: BrowserShellState["activeSettingsSection"] }
   | { type: "updateSpaceEnv"; spaceId: string; env: SpaceItem["env"] }
+  | { type: "rotateSpaceFpSeed"; spaceId: string; newSeedHex: string }
   | { type: "addSpace"; space: SpaceItem };
 
 export function createInitialState(): BrowserShellState {
@@ -26,6 +27,12 @@ export function createInitialState(): BrowserShellState {
           isIsolationEnabled: true,
           devicePresetId: "win11-rtx4060-16c",
           isEphemeral: false,
+          fpSeedHex: "0x811c9dc5",
+          webgpuMode: "matchPreset",
+          screenIsolationEnabled: true,
+          clientRectsFarblingEnabled: true,
+          mediaDevicesSpoofEnabled: true,
+          speechVoicesIsolationEnabled: true,
           timezoneLabel: "Follow Proxy",
           languageLabel: "Match IP",
           fontIsolationEnabled: true,
@@ -50,6 +57,12 @@ export function createInitialState(): BrowserShellState {
           isIsolationEnabled: true,
           devicePresetId: "win11-intel-iris-xe-8c",
           isEphemeral: false,
+          fpSeedHex: "0x4f9a2b17",
+          webgpuMode: "matchPreset",
+          screenIsolationEnabled: true,
+          clientRectsFarblingEnabled: true,
+          mediaDevicesSpoofEnabled: true,
+          speechVoicesIsolationEnabled: true,
           timezoneLabel: "Asia/Tokyo",
           languageLabel: "ja-JP",
           fontIsolationEnabled: true,
@@ -164,6 +177,15 @@ export function shellReducer(state: BrowserShellState, action: ShellAction): Bro
         ...state,
         spaces: state.spaces.map((s) =>
           s.id === action.spaceId ? { ...s, env: action.env } : s
+        ),
+      };
+    case "rotateSpaceFpSeed":
+      return {
+        ...state,
+        spaces: state.spaces.map((s) =>
+          s.id === action.spaceId
+            ? { ...s, env: { ...s.env, fpSeedHex: action.newSeedHex } }
+            : s
         ),
       };
     case "addSpace":

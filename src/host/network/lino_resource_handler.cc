@@ -25,11 +25,13 @@ LinoResourceRequestHandler::LinoResourceRequestHandler(
     std::string privacy_settings_json,
     std::string accept_language,
     bool enable_gpc,
-    bool strip_link_trackers)
+    bool strip_link_trackers,
+    std::string platform_version)
     : privacy_settings_json_(std::move(privacy_settings_json)),
       accept_language_(std::move(accept_language)),
       enable_gpc_(enable_gpc),
-      strip_link_trackers_(strip_link_trackers) {}
+      strip_link_trackers_(strip_link_trackers),
+      platform_version_(std::move(platform_version)) {}
 
 cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
     CefRefPtr<CefBrowser> /*browser*/,
@@ -59,7 +61,7 @@ cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
     }
   }
 
-  // 3. Enforce Global Privacy Control & Space Accept-Language header
+  // 3. Enforce Global Privacy Control, Space Accept-Language & coherent Sec-CH-UA headers
   CefRequest::HeaderMap headers;
   request->GetHeaderMap(headers);
   if (enable_gpc_) {
@@ -69,6 +71,16 @@ cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
   if (!accept_language_.empty()) {
     headers.erase("Accept-Language");
     headers.emplace("Accept-Language", accept_language_);
+  }
+  if (!platform_version_.empty()) {
+    headers.erase("Sec-CH-UA");
+    headers.emplace("Sec-CH-UA", "\"Not.A/Brand\";v=\"99\", \"Chromium\";v=\"136\", \"Google Chrome\";v=\"136\"");
+    headers.erase("Sec-CH-UA-Mobile");
+    headers.emplace("Sec-CH-UA-Mobile", "?0");
+    headers.erase("Sec-CH-UA-Platform");
+    headers.emplace("Sec-CH-UA-Platform", "\"Windows\"");
+    headers.erase("Sec-CH-UA-Platform-Version");
+    headers.emplace("Sec-CH-UA-Platform-Version", "\"" + platform_version_ + "\"");
   }
   request->SetHeaderMap(headers);
 

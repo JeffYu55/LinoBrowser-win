@@ -14,7 +14,8 @@ class LinoResourceRequestHandler : public CefResourceRequestHandler {
       std::string privacy_settings_json,
       std::string accept_language,
       bool enable_gpc,
-      bool strip_link_trackers);
+      bool strip_link_trackers,
+      std::string platform_version = "15.0.0");
 
   cef_return_value_t OnBeforeResourceLoad(
       CefRefPtr<CefBrowser> browser,
@@ -27,6 +28,7 @@ class LinoResourceRequestHandler : public CefResourceRequestHandler {
   std::string accept_language_;
   bool enable_gpc_;
   bool strip_link_trackers_;
+  std::string platform_version_;
 };
 
 }  // namespace lino

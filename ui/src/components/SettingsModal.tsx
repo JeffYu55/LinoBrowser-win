@@ -102,8 +102,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <strong className="text-white">{activeSpace.emoji} {activeSpace.name}</strong>
               </div>
 
+              <div className="flex items-center justify-between rounded-lg bg-neutral-950/80 border border-neutral-800 px-3 py-2">
+                <div>
+                  <div className="text-neutral-200 font-medium">Kernel Fingerprint Seed</div>
+                  <code className="text-[11px] text-emerald-300">{activeSpace.env.fpSeedHex}</code>
+                </div>
+                <button
+                  onClick={() => {
+                    const raw = window.linoHost?.rotateFpSeed?.();
+                    const num = raw ? Number(raw) : Math.floor(Math.random() * 0xffffffff) >>> 0;
+                    const hex = `0x${(num >>> 0).toString(16).padStart(8, "0")}`;
+                    patchEnv({ fpSeedHex: hex });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-neutral-700 font-medium"
+                >
+                  ↻ Rotate Identity Seed
+                </button>
+              </div>
+
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Kernel Environment Isolation (Farbling + Client Hints)</span>
+                <span>14-Dimension C++ Kernel Anti-Detect Isolation (Zero JS Hooks)</span>
                 <input
                   type="checkbox"
                   checked={activeSpace.env.isIsolationEnabled}
@@ -112,7 +130,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </label>
 
               <div className="space-y-1">
-                <div className="text-neutral-400">Windows Device Preset</div>
+                <div className="text-neutral-400">Coherent Windows Hardware Preset (WebGL + WebGPU + Screen + OS Font Gen)</div>
                 <select
                   value={activeSpace.env.devicePresetId}
                   onChange={(e) => patchEnv({ devicePresetId: e.target.value })}
@@ -120,18 +138,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   {WINDOWS_DEVICE_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.displayName} — {p.webglVendor}
+                      {p.displayName} · WebGPU({p.webgpuArch})
                     </option>
                   ))}
                 </select>
               </div>
 
+              <div className="flex items-center justify-between">
+                <span>WebGPU (navigator.gpu) Policy</span>
+                <select
+                  value={activeSpace.env.webgpuMode}
+                  onChange={(e) =>
+                    patchEnv({ webgpuMode: e.target.value as SpaceEnvironmentView["webgpuMode"] })
+                  }
+                  className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs text-white"
+                >
+                  <option value="matchPreset">Match WebGL Hardware 1:1 (Recommended)</option>
+                  <option value="disabled">Strict Disable (null adapter)</option>
+                </select>
+              </div>
+
               <label className="flex items-center justify-between cursor-pointer">
-                <span>DirectWrite Kernel Font Isolation (Hide User Fonts)</span>
+                <span>DirectWrite OS-Gen &amp; Regional Font Isolation (Win10/Win11 + CJK Separation)</span>
                 <input
                   type="checkbox"
                   checked={activeSpace.env.fontIsolationEnabled}
                   onChange={(e) => patchEnv({ fontIsolationEnabled: e.target.checked })}
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <span>DOMRect / ClientRects &amp; TextMetrics Invariant-Safe Subpixel Farbling</span>
+                <input
+                  type="checkbox"
+                  checked={activeSpace.env.clientRectsFarblingEnabled}
+                  onChange={(e) => patchEnv({ clientRectsFarblingEnabled: e.target.checked })}
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <span>Screen, Taskbar AvailHeight &amp; CSS @media Coherent Spoofing</span>
+                <input
+                  type="checkbox"
+                  checked={activeSpace.env.screenIsolationEnabled}
+                  onChange={(e) => patchEnv({ screenIsolationEnabled: e.target.checked })}
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <span>Virtual MediaDevices Topology &amp; Locale-Matched SAPI Speech Voices</span>
+                <input
+                  type="checkbox"
+                  checked={activeSpace.env.mediaDevicesSpoofEnabled}
+                  onChange={(e) =>
+                    patchEnv({
+                      mediaDevicesSpoofEnabled: e.target.checked,
+                      speechVoicesIsolationEnabled: e.target.checked,
+                    })
+                  }
                 />
               </label>
 

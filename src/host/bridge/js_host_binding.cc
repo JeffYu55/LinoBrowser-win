@@ -88,6 +88,11 @@ bool JsHostBindingHandler::Execute(
     retval = CefV8Value::CreateString(out);
     return true;
   }
+  if (name == "rotateFpSeed") {
+    const uint32_t seed = lino_core_rotate_fp_seed();
+    retval = CefV8Value::CreateString(std::to_string(seed));
+    return true;
+  }
 
   return false;
 }

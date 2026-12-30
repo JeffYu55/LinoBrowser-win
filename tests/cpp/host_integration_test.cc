@@ -83,6 +83,8 @@ char* lino_core_import_passwords_csv_json(const char*) {
   return DupStr("[{\"host\":\"github.com\",\"username\":\"alice\"}]");
 }
 
+uint32_t lino_core_rotate_fp_seed(void) { return 0xCAFEBABEu; }
+
 void lino_core_string_free(char* ptr) { delete[] ptr; }
 
 }  // extern "C"
@@ -235,7 +237,8 @@ int main() {
     assert(v8.Execute("parseUserscriptMeta", nullptr, {CefV8Value::CreateString("// ==UserScript==\n// ==/UserScript==")}, ret, exc));
     assert(v8.Execute("importBookmarksHtml", nullptr, {CefV8Value::CreateString("<A HREF=\"https://thelino.org\">L</A>")}, ret, exc));
     assert(v8.Execute("importPasswordsCsv", nullptr, {CefV8Value::CreateString("url,username,password\nhttps://github.com,a,b")}, ret, exc));
-    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler\n";
+    assert(v8.Execute("rotateFpSeed", nullptr, {}, ret, exc));
+    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler (incl. rotateFpSeed)\n";
   }
 
   fs::remove_all(tmp_root);

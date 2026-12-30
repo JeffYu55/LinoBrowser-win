@@ -16,6 +16,10 @@ void LinoCefApp::OnBeforeCommandLineProcessing(
 
   // Enable Chromium Chrome Runtime for full MV3 ExtensionSystem per CefRequestContext.
   command_line->AppendSwitch("enable-chrome-runtime");
+  command_line->AppendSwitch("site-per-process");
+
+  // Strip Blink AutomationControlled / navigator.webdriver automation markers at kernel startup.
+  command_line->AppendSwitchWithValue("disable-blink-features", "AutomationControlled");
 
   // Hardened privacy defaults matching Lino's zero-leak guarantee.
   command_line->AppendSwitchWithValue(

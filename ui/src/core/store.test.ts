@@ -22,6 +22,13 @@ test("shellReducer switches spaces, freezes/unfreezes tabs, updates space env, a
   assert.equal(state.spaces[0].env.devicePresetId, WINDOWS_DEVICE_PRESETS[2].id);
   assert.equal(state.spaces[0].env.fontIsolationEnabled, false);
 
+  state = shellReducer(state, {
+    type: "rotateSpaceFpSeed",
+    spaceId: space.id,
+    newSeedHex: "0xcafebabe",
+  });
+  assert.equal(state.spaces[0].env.fpSeedHex, "0xcafebabe");
+
   state = shellReducer(state, { type: "toggleSplit", tabId: initialTabId });
   assert.equal(state.splitTabId, initialTabId);
 
