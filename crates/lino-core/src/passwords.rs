@@ -25,10 +25,10 @@ pub fn protect_secret(plaintext: &[u8]) -> Result<Vec<u8>> {
     #[cfg(windows)]
     {
         use std::ptr;
+        use windows_sys::Win32::Foundation::LocalFree;
         use windows_sys::Win32::Security::Cryptography::{
             CryptProtectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
         };
-        use windows_sys::Win32::System::Memory::LocalFree;
 
         let input = CRYPT_INTEGER_BLOB {
             cbData: plaintext.len() as u32,
@@ -71,10 +71,10 @@ pub fn unprotect_secret(ciphertext: &[u8]) -> Result<Vec<u8>> {
     #[cfg(windows)]
     {
         use std::ptr;
+        use windows_sys::Win32::Foundation::LocalFree;
         use windows_sys::Win32::Security::Cryptography::{
             CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
         };
-        use windows_sys::Win32::System::Memory::LocalFree;
 
         let input = CRYPT_INTEGER_BLOB {
             cbData: ciphertext.len() as u32,

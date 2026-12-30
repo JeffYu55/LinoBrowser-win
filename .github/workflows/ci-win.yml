@@ -41,9 +41,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
+          node-version: 24
       - name: Install UI dependencies
         working-directory: ui
         run: pnpm install
@@ -68,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.26"
       - name: Build slim Windows x64 sing-box.exe
         shell: bash
         run: ./scripts/build-sing-box.sh
@@ -86,6 +84,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - uses: actions/download-artifact@v4
         with:
           name: rust-win64
@@ -99,12 +100,35 @@ jobs:
           name: sing-box-win64
           path: resources/bin
 
+      - name: Smoke-test Windows lino-agent.exe CLI v3.0 & MCP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $schema = .\target\release\lino-agent.exe schema | ConvertFrom-Json
+          if ($schema.chromiumMajor -ne "159") { throw "Expected chromiumMajor=159, got $($schema.chromiumMajor)" }
+          $ver = .\target\release\lino-agent.exe call app.version --local | ConvertFrom-Json
+          if (-not $ver.ok) { throw "app.version failed" }
+          $presets = .\target\release\lino-agent.exe call env.presets --local | ConvertFrom-Json
+          if ($presets.presets.Count -lt 8) { throw "Expected >= 8 Windows hardware presets" }
+          $createJson = @{ op = "space.create"; params = @{ name = "WinCI-Hot"; ephemeral = $true } } | ConvertTo-Json -Compress
+          $created = ($createJson | .\target\release\lino-agent.exe call --stdin --local) | ConvertFrom-Json
+          if (-not $created.ok) { throw "space.create failed" }
+          $sid = $created.space.id
+          $delJson = @{ op = "space.delete"; params = @{ spaceId = $sid } } | ConvertTo-Json -Compress
+          $del = ($delJson | .\target\release\lino-agent.exe call --stdin --local) | ConvertFrom-Json
+          if (-not $del.ok) { throw "space.delete failed" }
+          $mcpReq = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+          $mcpResp = ($mcpReq | .\target\release\lino-agent.exe mcp) | ConvertFrom-Json
+          if ($mcpResp.result.tools.Count -lt 20) { throw "Expected >= 20 MCP tools, got $($mcpResp.result.tools.Count)" }
+          Write-Host "lino-agent.exe v3.0 Windows smoke tests PASSED ($($mcpResp.result.tools.Count) MCP tools, $($presets.presets.Count) presets, hotReloadSeq=$($del.hotReloadSeq))"
+
       - name: Run C++20 kernel fingerprint/font unit tests
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           cl /std:c++20 /EHsc /W4 patches/lino_kernel_config.cc patches/lino_kernel_registry.cc patches/lino_kernel_config_test.cc /Fe:kernel_test.exe
           .\kernel_test.exe
-          cl /std:c++20 /EHsc /W4 /DLINO_CEF_STUB=1 /DLINO_CHROME_RUNTIME=1 /Isrc/host /Isrc/host/stubs tests/cpp/host_integration_test.cc src/host/app/lino_cef_app.cc src/host/client/lino_cef_client.cc src/host/downloads/download_handler.cc src/host/media/media_controller.cc src/host/scripts/page_script_injector.cc src/host/window/win_frame_window.cc src/host/space/space_context_manager.cc src/host/tabs/tab_lifecycle_manager.cc src/host/extensions/chrome_extension_host.cc src/host/network/lino_resource_handler.cc src/host/agent/agent_page_bridge.cc src/host/bridge/js_host_binding.cc src/host/bridge/ui_scheme_handler.cc /Fe:host_it.exe
+          cl /std:c++20 /EHsc /W4 /DLINO_CEF_STUB=1 /DLINO_CHROME_RUNTIME=1 /Isrc/host /Isrc/host/stubs tests/cpp/host_integration_test.cc src/host/app/lino_cef_app.cc src/host/client/lino_cef_client.cc src/host/downloads/download_handler.cc src/host/media/media_controller.cc src/host/scripts/page_script_injector.cc src/host/window/win_frame_window.cc src/host/space/space_context_manager.cc src/host/tabs/tab_lifecycle_manager.cc src/host/extensions/chrome_extension_host.cc src/host/network/lino_resource_handler.cc src/host/agent/agent_page_bridge.cc src/host/bridge/js_host_binding.cc src/host/bridge/ui_scheme_handler.cc user32.lib dwmapi.lib /Fe:host_it.exe
           .\host_it.exe
           python scripts/cef/resolve_latest_cef.py --self-test
           python scripts/cef/apply_lino_hooks.py --self-test
