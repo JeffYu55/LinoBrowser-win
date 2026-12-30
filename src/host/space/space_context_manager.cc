@@ -71,14 +71,15 @@ CefRefPtr<CefRequestContext> SpaceContextManager::GetOrCreateSpaceContext(
     runtime.profile_dir = spaces_root_dir_ / space_id;
     std::error_code ec;
     std::filesystem::create_directories(runtime.profile_dir, ec);
-    settings.cache_path = runtime.profile_dir.string();
-    settings.persist_session_cookies = true;
+    SetCefStringField(settings.cache_path, runtime.profile_dir.string());
+    settings.persist_session_cookies = 1;
   } else {
-    settings.cache_path = "";
-    settings.persist_session_cookies = false;
+    SetCefStringField(settings.cache_path, "");
+    settings.persist_session_cookies = 0;
   }
 
-  runtime.request_context = CefRequestContext::CreateContext(settings, nullptr);
+  runtime.request_context = CefRequestContext::CreateContext(
+      settings, CefRefPtr<CefRequestContextHandler>());
   ApplyPreferencesAndKernelConfig(
       runtime, env_settings_json, enable_gpc, block_fingerprinting);
 
@@ -142,7 +143,7 @@ SpaceHotUpdateReport SpaceContextManager::HotDeleteSpace(
     if (it != contexts_.end()) {
       dir_to_purge = it->second.profile_dir;
       is_ephemeral = it->second.is_ephemeral;
-      it->second.request_context.reset();
+      it->second.request_context = nullptr;
       contexts_.erase(it);
     } else if (purge_disk_profile) {
       dir_to_purge = spaces_root_dir_ / space_id;
@@ -190,7 +191,9 @@ void SpaceContextManager::ApplyPreferencesAndKernelConfig(
       block_fingerprinting));
   if (kernel_json.ptr && ctx.last_kernel_config_json != kernel_json.ptr) {
     ctx.last_kernel_config_json = kernel_json.ptr;
+#if defined(LINO_CEF_STUB) || defined(LINO_PATCHED_CEF)
     ctx.request_context->SetLinoSpaceConfig(ctx.last_kernel_config_json);
+#endif
   }
 
   OwnedCString proxy_pref_json(lino_core_ensure_space_proxy_json(

@@ -18,11 +18,11 @@ class LinoResourceRequestHandler : public CefResourceRequestHandler {
       std::string platform_version = "15.0.0",
       std::string chrome_major = "159");
 
-  cef_return_value_t OnBeforeResourceLoad(
+  ReturnValue OnBeforeResourceLoad(
       CefRefPtr<CefBrowser> browser,
       CefRefPtr<CefFrame> frame,
       CefRefPtr<CefRequest> request,
-      void* callback) override;
+      CefRefPtr<CefCallback> callback) override;
 
  private:
   std::string privacy_settings_json_;
@@ -31,6 +31,7 @@ class LinoResourceRequestHandler : public CefResourceRequestHandler {
   bool strip_link_trackers_;
   std::string platform_version_;
   std::string chrome_major_;
+  IMPLEMENT_REFCOUNTING(LinoResourceRequestHandler);
 };
 
 }  // namespace lino

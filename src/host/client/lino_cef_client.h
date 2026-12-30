@@ -22,6 +22,7 @@ struct ClientCallbacks {
   std::function<void(int browser_id, const std::string& title)> on_title_changed;
   std::function<void(int browser_id, const std::string& url)> on_url_changed;
   std::function<void(const std::string& shortcut)> on_global_shortcut;
+  std::function<void(int browser_id)> on_browser_closed;
 };
 
 /// Space-scoped CEF Client handling tab popups, AdBlock/Privacy resource interception,
@@ -46,12 +47,32 @@ class LinoCefClient : public CefClient,
   bool ResolvePendingDialog(bool accept, const std::string& prompt_text = "");
   bool HasPendingDialog() const;
 
+  // CefClient
+#if !defined(LINO_CEF_STUB)
+  CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
+  CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
+  CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+  CefRefPtr<CefJSDialogHandler> GetJSDialogHandler() override { return this; }
+  CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
+#endif
+
   // CefLifeSpanHandler
   bool OnBeforePopup(
       CefRefPtr<CefBrowser> browser,
       CefRefPtr<CefFrame> frame,
+      int popup_id,
       const CefString& target_url,
-      const CefString& target_frame_name) override;
+      const CefString& target_frame_name,
+      WindowOpenDisposition target_disposition,
+      bool user_gesture,
+      const CefPopupFeatures& popupFeatures,
+      CefWindowInfo& windowInfo,
+      CefRefPtr<CefClient>& client,
+      CefBrowserSettings& settings,
+      CefRefPtr<CefDictionaryValue>& extra_info,
+      bool* no_javascript_access) override;
+  void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
 
   // CefDisplayHandler
   void OnAddressChange(
@@ -80,7 +101,7 @@ class LinoCefClient : public CefClient,
   bool OnJSDialog(
       CefRefPtr<CefBrowser> browser,
       const CefString& origin_url,
-      cef_jsdialog_type_t dialog_type,
+      JSDialogType dialog_type,
       const CefString& message_text,
       const CefString& default_prompt_text,
       CefRefPtr<CefJSDialogCallback> callback,
@@ -90,7 +111,7 @@ class LinoCefClient : public CefClient,
   bool OnPreKeyEvent(
       CefRefPtr<CefBrowser> browser,
       const CefKeyEvent& event,
-      void* os_event,
+      CefEventHandle os_event,
       bool* is_keyboard_shortcut) override;
 
  private:
@@ -105,6 +126,7 @@ class LinoCefClient : public CefClient,
 
   mutable std::mutex dialog_mutex_;
   std::optional<PendingJsDialog> pending_dialog_;
+  IMPLEMENT_REFCOUNTING(LinoCefClient);
 };
 
 }  // namespace lino

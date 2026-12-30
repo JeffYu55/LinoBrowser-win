@@ -137,50 +137,110 @@ jobs:
           python scripts/cef/apply_lino_hooks.py --self-test
           python tests/e2e/verify_windows_e2e.py --self-test
 
-      - name: Fetch prebuilt Track B patched CEF artifact (if published)
+      - name: Fetch Track B patched CEF or official SpotifyCDN Windows64 CEF
         id: fetch_cef
         shell: pwsh
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force -Path third_party | Out-Null
           $tag = (Select-String -Path patches/CHROMIUM_VERSION -Pattern '^CEF_ARTIFACT_TAG=(.+)$').Matches.Groups[1].Value.Trim()
-          gh release download $tag -p "lino-cef-win64-*.tar.zst" -D third_party
-          $arc = Get-ChildItem third_party/lino-cef-win64-*.tar.zst | Select-Object -First 1
-          if ($null -ne $arc) {
-            New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
-            tar --zstd -xf $arc.FullName -C third_party/cef --strip-components=1
-            if (Test-Path "third_party/cef/cmake/FindCEF.cmake") {
-              echo "has_cef=true" >> $env:GITHUB_OUTPUT
+
+          # 1. Prefer Track B prebuilt patched Chromium/CEF archive if published on GitHub Releases
+          $patchedFound = $false
+          try {
+            gh release download $tag -p "lino-cef-win64-*.tar.zst" -D third_party 2>$null
+            $arc = Get-ChildItem third_party/lino-cef-win64-*.tar.zst -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -ne $arc) {
+              New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
+              tar --zstd -xf $arc.FullName -C third_party/cef --strip-components=1
+              if (Test-Path "third_party/cef/cmake/FindCEF.cmake") {
+                $patchedFound = $true
+              }
             }
+          } catch {
+            Write-Host "Track B patched CEF release '$tag' not yet published; falling back to official SpotifyCDN CEF Windows64 stable."
           }
 
-      - name: Configure & Build C++20 Host
+          if ($patchedFound) {
+            echo "has_cef=true" >> $env:GITHUB_OUTPUT
+            echo "cef_mode=patched" >> $env:GITHUB_OUTPUT
+            Write-Host "Using Track B Patched CEF ($tag)"
+            exit 0
+          }
+
+          # 2. Automatic fallback: resolve & download latest official stable CEF Windows64 minimal distribution
+          $resolved = python scripts/cef/resolve_latest_cef.py --platform windows64 --channel stable | ConvertFrom-Json
+          $url = $resolved.minimal_download_url
+          $outFile = "third_party/$($resolved.minimal_archive)"
+          Write-Host "Downloading official stable CEF $($resolved.cef_version) (Chromium $($resolved.chromium_version))..."
+          curl.exe -fsSL --retry 3 -o $outFile $url
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download CEF archive from $url" }
+          New-Item -ItemType Directory -Force -Path third_party/cef | Out-Null
+          tar -xf $outFile -C third_party/cef --strip-components=1
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract $outFile" }
+          if (-not (Test-Path "third_party/cef/cmake/FindCEF.cmake")) {
+            throw "FindCEF.cmake missing after extracting $outFile"
+          }
+          Remove-Item -Force $outFile
+          echo "has_cef=true" >> $env:GITHUB_OUTPUT
+          echo "cef_mode=official" >> $env:GITHUB_OUTPUT
+          echo "cef_version=$($resolved.cef_version)" >> $env:GITHUB_OUTPUT
+          Write-Host "Prepared official CEF $($resolved.cef_version) in third_party/cef"
+
+      - name: Configure & Build real Lino.exe (C++20 + CEF + lino_core.lib + lino_cable.lib)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
-          if ("${{ steps.fetch_cef.outputs.has_cef }}" -eq "true") {
-            cmake -B build -A x64 -DCEF_ROOT="$PWD/third_party/cef" -DLINO_CORE_LIB_DIR="$PWD/target/release"
-            cmake --build build --config Release --target Lino
-          } else {
-            Write-Host "Track B CEF kernel archive not yet published; verifying host compilation in stub mode."
-            cmake -B build -A x64 -DLINO_USE_STUB_CEF=ON
-            cmake --build build --config Release --target lino_host_syntax
-          }
+          $patchedFlag = if ("${{ steps.fetch_cef.outputs.cef_mode }}" -eq "patched") { "ON" } else { "OFF" }
+          cmake -B build -A x64 `
+            -DCEF_ROOT="$PWD/third_party/cef" `
+            -DLINO_CORE_LIB_DIR="$PWD/target/release" `
+            -DLINO_PATCHED_CEF=$patchedFlag
+          cmake --build build --config Release --target Lino -- /m
 
-      - name: Package NSIS Installer (when full Lino.exe built)
-        if: steps.fetch_cef.outputs.has_cef == 'true'
+      - name: Stage runtime bundle & verify Lino.exe + Package NSIS Installer
         shell: pwsh
         run: |
-          Copy-Item target/release/lino-agent.exe build/Release/lino-agent.exe
-          makensis packaging/windows/lino-installer.nsi
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          Copy-Item -Force target/release/lino-agent.exe build/Release/lino-agent.exe
+          foreach ($req in @(
+            "build/Release/Lino.exe",
+            "build/Release/libcef.dll",
+            "build/Release/lino-agent.exe",
+            "build/Release/resources/bin/sing-box.exe",
+            "build/Release/resources/ui/index.html",
+            "build/Release/resources/webscripts/agent-runtime.js"
+          )) {
+            if (-not (Test-Path $req)) { throw "Missing required staged runtime file: $req" }
+          }
+          $linoSize = [Math]::Round((Get-Item build/Release/Lino.exe).Length / 1MB, 2)
+          Write-Host "Verified real Windows PE binary build/Release/Lino.exe ($linoSize MB) + all staged runtime assets!"
 
-      - name: Upload Windows Installer Artifact
-        if: steps.fetch_cef.outputs.has_cef == 'true'
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          # Package portable ZIP for zero-install testing
+          Compress-Archive -Path build/Release/* -DestinationPath dist/Lino-Browser-1.7.7-win64-portable.zip -Force
+
+          # Package NSIS Windows Setup EXE
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          if (-not $makensis) {
+            choco install nsis -y --no-progress
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          & $makensis packaging/windows/lino-installer.nsi
+          Get-ChildItem dist | Format-Table Name, @{N='SizeMB';E={[Math]::Round($_.Length/1MB,2)}}
+
+      - name: Upload Windows Installer & Portable Bundle Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: lino-browser-win64-installer
-          path: dist/Lino-Browser-*-win64-setup.exe
+          name: lino-browser-win64-release
+          path: |
+            dist/Lino-Browser-*-win64-setup.exe
+            dist/Lino-Browser-*-win64-portable.zip

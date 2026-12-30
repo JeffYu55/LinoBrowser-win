@@ -6,11 +6,19 @@
 #include <string>
 #include <vector>
 
-// Lightweight CEF Chrome-Runtime interface stubs used strictly for non-Windows C++20 syntax checks.
+// Lightweight CEF Chrome-Runtime interface stubs used strictly for fast C++20 host unit/integration tests.
+#define IMPLEMENT_REFCOUNTING(ClassName)
+
 using CefString = std::string;
 
 template <typename T>
 using CefRefPtr = std::shared_ptr<T>;
+
+template <typename T>
+using CefRawPtr = T*;
+
+using CefEventHandle = void*;
+using WindowOpenDisposition = int;
 
 struct CefBaseRefCounted {
   virtual ~CefBaseRefCounted() = default;
@@ -18,12 +26,18 @@ struct CefBaseRefCounted {
 
 struct CefBrowser;
 
+struct CefCallback : CefBaseRefCounted {
+  void Continue() {}
+  void Cancel() {}
+};
+
 struct CefCommandLine : CefBaseRefCounted {
   void AppendSwitch(const CefString&) {}
   void AppendSwitchWithValue(const CefString&, const CefString&) {}
 };
 
 struct CefValue : CefBaseRefCounted {};
+struct CefDictionaryValue : CefBaseRefCounted {};
 
 inline CefRefPtr<CefValue> CefParseJSON(const CefString&, int) {
   return std::make_shared<CefValue>();
@@ -37,30 +51,40 @@ enum cef_runtime_style_t {
   CEF_RUNTIME_STYLE_ALLOY = 2,
 };
 
+enum cef_scheme_options_t {
+  CEF_SCHEME_OPTION_STANDARD = 1 << 0,
+  CEF_SCHEME_OPTION_LOCAL = 1 << 1,
+  CEF_SCHEME_OPTION_SECURE = 1 << 3,
+  CEF_SCHEME_OPTION_CORS_ENABLED = 1 << 4,
+  CEF_SCHEME_OPTION_FETCH_ENABLED = 1 << 6,
+};
+
+struct CefSchemeRegistrar {
+  virtual ~CefSchemeRegistrar() = default;
+  virtual bool AddCustomScheme(const CefString&, int) { return true; }
+};
+
 struct CefWindowInfo {
   cef_runtime_style_t runtime_style = CEF_RUNTIME_STYLE_CHROME;
 };
 
+struct CefPopupFeatures {};
+struct CefBrowserSettings {};
+
 struct CefRequestContextSettings {
   CefString cache_path;
-  bool persist_session_cookies = true;
+  int persist_session_cookies = 1;
 };
 
-struct CefExtension : CefBaseRefCounted {
-  CefString GetIdentifier() const { return ""; }
-};
-
-struct CefExtensionHandler : CefBaseRefCounted {
-  virtual void OnExtensionLoaded(CefRefPtr<CefExtension>) {}
-  virtual void OnExtensionLoadFailed(int) {}
-};
+struct CefRequestContextHandler : CefBaseRefCounted {};
 
 struct CefRequestContext : CefBaseRefCounted {
   bool SetPreference(const CefString&, CefRefPtr<CefValue>, CefString&) { return true; }
-  void LoadExtension(const CefString&, CefRefPtr<CefValue>, CefRefPtr<CefExtensionHandler>) {}
   void SetLinoSpaceConfig(const CefString&) {}
 
-  static CefRefPtr<CefRequestContext> CreateContext(const CefRequestContextSettings&, void*) {
+  static CefRefPtr<CefRequestContext> CreateContext(
+      const CefRequestContextSettings&,
+      CefRefPtr<CefRequestContextHandler>) {
     return std::make_shared<CefRequestContext>();
   }
 };
@@ -144,8 +168,9 @@ struct CefJSDialogCallback : CefBaseRefCounted {
 };
 
 struct CefResourceRequestHandler : CefBaseRefCounted {
-  virtual cef_return_value_t OnBeforeResourceLoad(
-      CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, void*) {
+  using ReturnValue = cef_return_value_t;
+  virtual ReturnValue OnBeforeResourceLoad(
+      CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>, CefRefPtr<CefCallback>) {
     return RV_CONTINUE;
   }
 };
@@ -158,7 +183,20 @@ struct CefRequestHandler : CefBaseRefCounted {
 };
 
 struct CefLifeSpanHandler : CefBaseRefCounted {
-  virtual bool OnBeforePopup(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, const CefString&, const CefString&) {
+  virtual bool OnBeforePopup(
+      CefRefPtr<CefBrowser>,
+      CefRefPtr<CefFrame>,
+      int,
+      const CefString&,
+      const CefString&,
+      WindowOpenDisposition,
+      bool,
+      const CefPopupFeatures&,
+      CefWindowInfo&,
+      CefRefPtr<struct CefClient>&,
+      CefBrowserSettings&,
+      CefRefPtr<CefDictionaryValue>&,
+      bool*) {
     return false;
   }
   virtual void OnAfterCreated(CefRefPtr<CefBrowser>) {}
@@ -175,15 +213,16 @@ struct CefLoadHandler : CefBaseRefCounted {
 };
 
 struct CefJSDialogHandler : CefBaseRefCounted {
+  using JSDialogType = cef_jsdialog_type_t;
   virtual bool OnJSDialog(
-      CefRefPtr<CefBrowser>, const CefString&, cef_jsdialog_type_t,
+      CefRefPtr<CefBrowser>, const CefString&, JSDialogType,
       const CefString&, const CefString&, CefRefPtr<CefJSDialogCallback>, bool&) {
     return false;
   }
 };
 
 struct CefKeyboardHandler : CefBaseRefCounted {
-  virtual bool OnPreKeyEvent(CefRefPtr<CefBrowser>, const CefKeyEvent&, void*, bool*) {
+  virtual bool OnPreKeyEvent(CefRefPtr<CefBrowser>, const CefKeyEvent&, CefEventHandle, bool*) {
     return false;
   }
 };
@@ -218,5 +257,6 @@ struct CefBrowserProcessHandler : CefBaseRefCounted {
 
 struct CefApp : CefBaseRefCounted {
   virtual void OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLine>) {}
+  virtual void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar>) {}
   virtual CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() { return nullptr; }
 };

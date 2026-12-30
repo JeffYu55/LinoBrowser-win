@@ -2,20 +2,25 @@
 
 namespace lino {
 
+LinoBrowserProcessHandler::LinoBrowserProcessHandler(std::function<void()> on_context_initialized)
+    : on_context_initialized_(std::move(on_context_initialized)) {}
+
 void LinoBrowserProcessHandler::OnContextInitialized() {
-  // SpaceContextManager & WinFrameWindow bootstrap happens on UI thread once CEF context is ready.
+  if (on_context_initialized_) {
+    on_context_initialized_();
+  }
 }
 
-LinoCefApp::LinoCefApp()
-    : browser_process_handler_(std::make_shared<LinoBrowserProcessHandler>()) {}
+LinoCefApp::LinoCefApp(std::function<void()> on_context_initialized)
+    : browser_process_handler_(
+          MakeCefObject<LinoBrowserProcessHandler>(std::move(on_context_initialized))) {}
 
 void LinoCefApp::OnBeforeCommandLineProcessing(
     const CefString& /*process_type*/,
     CefRefPtr<CefCommandLine> command_line) {
   if (!command_line) return;
 
-  // CEF 159 uses Chrome Bootstrap by default (legacy --enable-chrome-runtime was removed);
-  // per-window Chrome Style (`CEF_RUNTIME_STYLE_CHROME`) activates full MV3 ExtensionSystem per Space.
+  // CEF Chrome-Style (`CEF_RUNTIME_STYLE_CHROME`) activates full MV3 ExtensionSystem per Space.
   command_line->AppendSwitch("site-per-process");
 
   // Strip Blink AutomationControlled / navigator.webdriver automation markers at kernel startup.
@@ -28,6 +33,14 @@ void LinoCefApp::OnBeforeCommandLineProcessing(
   command_line->AppendSwitch("disable-domain-reliability");
   command_line->AppendSwitch("no-pings");
   command_line->AppendSwitchWithValue("disable-features", "SpeculationRulesPrefetch");
+}
+
+void LinoCefApp::OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) {
+  if (!registrar) return;
+  registrar->AddCustomScheme(
+      "lino",
+      CEF_SCHEME_OPTION_STANDARD | CEF_SCHEME_OPTION_SECURE |
+          CEF_SCHEME_OPTION_CORS_ENABLED | CEF_SCHEME_OPTION_FETCH_ENABLED);
 }
 
 CefRefPtr<CefBrowserProcessHandler> LinoCefApp::GetBrowserProcessHandler() {

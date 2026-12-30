@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(LINO_USE_STUB_CEF "Build host syntax check against stub CEF headers (non-Windows CI/dev)" OFF)
-set(CEF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cef" CACHE PATH "Path to patched CEF binary distribution")
+option(LINO_PATCHED_CEF "Enable Track B patched CEF C++ kernel hook APIs (SetLinoSpaceConfig)" OFF)
+set(CEF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cef" CACHE PATH "Path to CEF binary distribution")
 set(LINO_CORE_LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/target/release" CACHE PATH "Path to compiled lino_core static library")
 
 set(HOST_SOURCES
@@ -27,11 +28,18 @@ set(HOST_SOURCES
 )
 
 if(WIN32 AND NOT LINO_USE_STUB_CEF)
+    # Align CEF wrapper CRT (/MD) with Rust x86_64-pc-windows-msvc staticlibs (`lino_core.lib` / `lino_cable.lib`).
+    set(USE_SANDBOX OFF CACHE BOOL "Disable CEF sandbox for direct WIN32 Lino.exe executable" FORCE)
+    set(CEF_RUNTIME_LIBRARY_FLAG "/MD" CACHE STRING "Use dynamic MSVC CRT matching Rust staticlibs" FORCE)
+
     list(APPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
     find_package(CEF REQUIRED)
-    add_subdirectory("${CEF_ROOT}/libcef_dll" libcef_dll_wrapper)
+    list(REMOVE_ITEM CEF_COMPILER_FLAGS "/WX")
+    ADD_LOGICAL_TARGET("libcef_lib" "${CEF_LIB_DEBUG}" "${CEF_LIB_RELEASE}")
+    add_subdirectory("${CEF_LIBCEF_DLL_WRAPPER_PATH}" libcef_dll_wrapper)
 
     add_executable(Lino WIN32 ${HOST_SOURCES} src/host/resources/lino.rc)
+    add_dependencies(Lino libcef_dll_wrapper)
     target_include_directories(Lino PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/host
         ${CEF_ROOT}
@@ -39,7 +47,11 @@ if(WIN32 AND NOT LINO_USE_STUB_CEF)
     target_compile_definitions(Lino PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
         LINO_CHROME_RUNTIME=1
+        $<$<BOOL:${LINO_PATCHED_CEF}>:LINO_PATCHED_CEF=1>
     )
+    if(MSVC)
+        target_compile_options(Lino PRIVATE /EHsc /W3 /MD)
+    endif()
 
     find_library(LINO_CORE_LIB NAMES lino_core lino_core.lib PATHS "${LINO_CORE_LIB_DIR}" REQUIRED)
     find_library(LINO_CABLE_LIB NAMES lino_cable lino_cable.lib PATHS "${LINO_CORE_LIB_DIR}")
@@ -47,8 +59,10 @@ if(WIN32 AND NOT LINO_USE_STUB_CEF)
     target_link_libraries(Lino PRIVATE
         libcef_lib
         libcef_dll_wrapper
+        ${CEF_STANDARD_LIBS}
         ${LINO_CORE_LIB}
         $<$<BOOL:${LINO_CABLE_LIB}>:${LINO_CABLE_LIB}>
+        crypt32
         dwmapi
         uxtheme
         shlwapi
@@ -57,12 +71,24 @@ if(WIN32 AND NOT LINO_USE_STUB_CEF)
         bcrypt
         ntdll
         psapi
+        advapi32
+        iphlpapi
+        secur32
+        ncrypt
+        schannel
+        ole32
+        oleaut32
+        runtimeobject
+        user32
+        gdi32
+        shell32
     )
 
-    # Copy CEF runtime resources, UI dist, sing-box.exe, lino-agent.exe, and AdBlock/WebScripts alongside Lino.exe
+    # Copy CEF runtime DLLs/resources, UI dist, sing-box.exe, lino-agent.exe, and AdBlock/WebScripts alongside Lino.exe
     add_custom_command(TARGET Lino POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CEF_ROOT}/Release" "$<TARGET_FILE_DIR:Lino>"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CEF_ROOT}/Resources" "$<TARGET_FILE_DIR:Lino>"
+        COMMAND ${CMAKE_COMMAND} -E remove -f "$<TARGET_FILE_DIR:Lino>/libcef.lib" "$<TARGET_FILE_DIR:Lino>/cef_sandbox.lib"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources" "$<TARGET_FILE_DIR:Lino>/resources"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/ui/dist" "$<TARGET_FILE_DIR:Lino>/resources/ui"
         COMMENT "Staging CEF runtime, UI bundle, and Lino resources next to Lino.exe"

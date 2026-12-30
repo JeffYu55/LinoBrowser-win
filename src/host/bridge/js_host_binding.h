@@ -34,6 +34,7 @@ class JsHostBindingHandler : public CefV8Handler {
 
  private:
   HostBridgeActions actions_;
+  IMPLEMENT_REFCOUNTING(JsHostBindingHandler);
 };
 
 }  // namespace lino

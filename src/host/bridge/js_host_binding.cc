@@ -15,7 +15,7 @@ bool JsHostBindingHandler::Execute(
     CefString& /*exception*/) {
   auto arg_str = [&](size_t idx) -> std::string {
     if (idx < arguments.size() && arguments[idx] && arguments[idx]->IsString()) {
-      return arguments[idx]->GetStringValue();
+      return ToStdString(arguments[idx]->GetStringValue());
     }
     return "";
   };

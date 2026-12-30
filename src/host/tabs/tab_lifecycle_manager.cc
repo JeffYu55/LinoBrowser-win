@@ -33,7 +33,7 @@ void TabLifecycleManager::DiscardTab(const std::string& tab_id) {
   if (it->second.is_agent_leased) return;
   if (it->second.browser) {
     it->second.browser->GetHost()->CloseBrowser(true);
-    it->second.browser.reset();
+    it->second.browser = nullptr;
   }
   it->second.state = TabFreezeState::Discarded;
 }
@@ -44,7 +44,7 @@ size_t TabLifecycleManager::CloseAllTabsInSpace(const std::string& space_id) {
     if (it->second.space_id == space_id) {
       if (it->second.browser) {
         it->second.browser->GetHost()->CloseBrowser(true);
-        it->second.browser.reset();
+        it->second.browser = nullptr;
       }
       it = tabs_.erase(it);
       ++closed;

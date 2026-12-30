@@ -55,6 +55,7 @@ class LinoDownloadHandler : public CefDownloadHandler {
   EventCallback on_event_;
   std::mutex mu_;
   std::unordered_map<uint32_t, CefRefPtr<CefDownloadItemCallback>> active_callbacks_;
+  IMPLEMENT_REFCOUNTING(LinoDownloadHandler);
 };
 
 }  // namespace lino

@@ -35,7 +35,7 @@ bool LinoDownloadHandler::OnBeforeDownload(
     const CefString& suggested_name,
     CefRefPtr<CefBeforeDownloadCallback> callback) {
   if (!callback) return false;
-  const auto dest = ResolveUniquePath(suggested_name);
+  const auto dest = ResolveUniquePath(ToStdString(suggested_name));
   callback->Continue(dest.string(), false);
   return true;
 }
@@ -58,8 +58,8 @@ void LinoDownloadHandler::OnDownloadUpdated(
     on_event_(DownloadEvent{
         .id = id,
         .space_id = space_id_,
-        .url = item->GetURL(),
-        .full_path = item->GetFullPath(),
+        .url = ToStdString(item->GetURL()),
+        .full_path = ToStdString(item->GetFullPath()),
         .received_bytes = item->GetReceivedBytes(),
         .total_bytes = item->GetTotalBytes(),
         .is_complete = item->IsComplete(),

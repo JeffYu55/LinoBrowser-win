@@ -197,7 +197,15 @@ int main() {
     cbs.on_global_shortcut = [&](const std::string& sc) { shortcut_fired = sc; };
 
     lino::LinoCefClient client("space-a", "{}", "en-US,en;q=0.9", true, true, cbs);
-    assert(client.OnBeforePopup(nullptr, nullptr, "https://thelino.org/docs", "_blank"));
+    CefPopupFeatures pop_feats;
+    CefWindowInfo pop_win;
+    CefRefPtr<CefClient> pop_client;
+    CefBrowserSettings pop_settings;
+    CefRefPtr<CefDictionaryValue> pop_extra;
+    bool no_js = false;
+    assert(client.OnBeforePopup(
+        nullptr, nullptr, 1, "https://thelino.org/docs", "_blank",
+        0, true, pop_feats, pop_win, pop_client, pop_settings, pop_extra, &no_js));
     assert(popup_space == "space-a" && popup_url == "https://thelino.org/docs");
 
     CefKeyEvent ev;
@@ -262,7 +270,8 @@ int main() {
     fs::create_directories(ext_dir);
     std::ofstream(ext_dir / "manifest.json") << R"({"manifest_version":3,"name":"Test","version":"1.0"})";
     lino::ChromeExtensionHost ext_host;
-    ext_host.LoadSpaceExtensions(std::make_shared<CefRequestContext>(), tmp_root / "Extensions");
+    assert(ext_host.LoadSpaceExtensions(std::make_shared<CefRequestContext>(), tmp_root / "Extensions") == 1);
+    assert(ext_host.BuildLoadExtensionSwitchValue().find("sample-mv3") != std::string::npos);
 
     const fs::path ui_root = tmp_root / "ui";
     fs::create_directories(ui_root);

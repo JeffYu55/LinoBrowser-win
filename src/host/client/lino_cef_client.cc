@@ -24,14 +24,30 @@ void LinoCefClient::SetCosmeticScripts(std::string extended_css_js, std::string 
 bool LinoCefClient::OnBeforePopup(
     CefRefPtr<CefBrowser> /*browser*/,
     CefRefPtr<CefFrame> /*frame*/,
+    int /*popup_id*/,
     const CefString& target_url,
-    const CefString& /*target_frame_name*/) {
+    const CefString& /*target_frame_name*/,
+    WindowOpenDisposition /*target_disposition*/,
+    bool /*user_gesture*/,
+    const CefPopupFeatures& /*popupFeatures*/,
+    CefWindowInfo& /*windowInfo*/,
+    CefRefPtr<CefClient>& /*client*/,
+    CefBrowserSettings& /*settings*/,
+    CefRefPtr<CefDictionaryValue>& /*extra_info*/,
+    bool* /*no_javascript_access*/) {
   // Route target="_blank" and window.open into a new tab inside the SAME isolated Space.
-  if (callbacks_.on_open_popup_tab && !target_url.empty()) {
-    callbacks_.on_open_popup_tab(space_id_, target_url);
+  const std::string url = ToStdString(target_url);
+  if (callbacks_.on_open_popup_tab && !url.empty()) {
+    callbacks_.on_open_popup_tab(space_id_, url);
     return true;
   }
   return false;
+}
+
+void LinoCefClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
+  if (browser && callbacks_.on_browser_closed) {
+    callbacks_.on_browser_closed(browser->GetIdentifier());
+  }
 }
 
 void LinoCefClient::OnAddressChange(
@@ -39,13 +55,13 @@ void LinoCefClient::OnAddressChange(
     CefRefPtr<CefFrame> frame,
     const CefString& url) {
   if (browser && frame && frame->IsMain() && callbacks_.on_url_changed) {
-    callbacks_.on_url_changed(browser->GetIdentifier(), url);
+    callbacks_.on_url_changed(browser->GetIdentifier(), ToStdString(url));
   }
 }
 
 void LinoCefClient::OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title) {
   if (browser && callbacks_.on_title_changed) {
-    callbacks_.on_title_changed(browser->GetIdentifier(), title);
+    callbacks_.on_title_changed(browser->GetIdentifier(), ToStdString(title));
   }
 }
 
@@ -70,22 +86,22 @@ CefRefPtr<CefResourceRequestHandler> LinoCefClient::GetResourceRequestHandler(
     bool /*is_download*/,
     const CefString& /*request_initiator*/,
     bool& /*disable_default_handling*/) {
-  return std::make_shared<LinoResourceRequestHandler>(
+  return MakeCefObject<LinoResourceRequestHandler>(
       privacy_settings_json_, accept_language_, enable_gpc_, strip_link_trackers_);
 }
 
 bool LinoCefClient::OnJSDialog(
     CefRefPtr<CefBrowser> /*browser*/,
     const CefString& origin_url,
-    cef_jsdialog_type_t dialog_type,
+    JSDialogType dialog_type,
     const CefString& message_text,
     const CefString& /*default_prompt_text*/,
     CefRefPtr<CefJSDialogCallback> callback,
     bool& suppress_message) {
   std::lock_guard<std::mutex> lock(dialog_mutex_);
   pending_dialog_ = PendingJsDialog{
-      .origin = origin_url,
-      .message = message_text,
+      .origin = ToStdString(origin_url),
+      .message = ToStdString(message_text),
       .type = dialog_type,
       .callback = std::move(callback),
   };
@@ -109,7 +125,7 @@ bool LinoCefClient::HasPendingDialog() const {
 bool LinoCefClient::OnPreKeyEvent(
     CefRefPtr<CefBrowser> /*browser*/,
     const CefKeyEvent& event,
-    void* /*os_event*/,
+    CefEventHandle /*os_event*/,
     bool* is_keyboard_shortcut) {
   if (event.type != KEYEVENT_RAWKEYDOWN && event.type != KEYEVENT_KEYDOWN) {
     return false;

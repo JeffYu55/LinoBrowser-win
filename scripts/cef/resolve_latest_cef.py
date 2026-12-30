@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,11 @@ def parse_latest_from_index(
             if f.get("type") == "minimal":
                 minimal_file = str(f.get("name", ""))
                 break
+        minimal_url = (
+            f"https://cef-builds.spotifycdn.com/{urllib.parse.quote(minimal_file)}"
+            if minimal_file
+            else ""
+        )
         candidates.append((
             ver_tuple,
             {
@@ -60,6 +66,7 @@ def parse_latest_from_index(
                 "cef_version": cef_ver,
                 "cef_artifact_tag": f"cef-kernel-{chrom_ver}",
                 "minimal_archive": minimal_file,
+                "minimal_download_url": minimal_url,
                 "channel": str(entry.get("channel", channel)),
             },
         ))

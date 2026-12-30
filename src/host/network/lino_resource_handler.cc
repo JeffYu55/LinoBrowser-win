@@ -63,16 +63,16 @@ LinoResourceRequestHandler::LinoResourceRequestHandler(
       platform_version_(std::move(platform_version)),
       chrome_major_(std::move(chrome_major)) {}
 
-cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
+CefResourceRequestHandler::ReturnValue LinoResourceRequestHandler::OnBeforeResourceLoad(
     CefRefPtr<CefBrowser> /*browser*/,
     CefRefPtr<CefFrame> /*frame*/,
     CefRefPtr<CefRequest> request,
-    void* /*callback*/) {
+    CefRefPtr<CefCallback> /*callback*/) {
   if (!request) return RV_CONTINUE;
 
-  const std::string req_url = request->GetURL();
-  const std::string first_party = request->GetFirstPartyForCookies();
-  const char* rtype = ResourceTypeName(request->GetResourceType());
+  const std::string req_url = ToStdString(request->GetURL());
+  const std::string first_party = ToStdString(request->GetFirstPartyForCookies());
+  const char* rtype = ResourceTypeName(static_cast<int>(request->GetResourceType()));
 
   // 1. adblock-rust network blocking
   if (lino_core_should_block_url(
@@ -84,7 +84,7 @@ cef_return_value_t LinoResourceRequestHandler::OnBeforeResourceLoad(
   }
 
   // 2. Link Tracking Protection (strip fbclid/gclid/utm_* on main_frame)
-  if (strip_link_trackers_ && request->GetResourceType() == 0) {
+  if (strip_link_trackers_ && static_cast<int>(request->GetResourceType()) == 0) {
     if (char* sanitized = lino_core_sanitize_url(req_url.c_str())) {
       request->SetURL(sanitized);
       lino_core_string_free(sanitized);
