@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -218,20 +218,21 @@ impl AdBlockEngine {
         files
     }
 
-    fn load_gzip_lines(path: &Path) -> Vec<String> {
+    fn load_gzip_text(path: &Path) -> String {
         let Ok(file) = File::open(path) else {
-            return Vec::new();
+            return String::new();
         };
-        let reader = BufReader::new(GzDecoder::new(file));
-        reader.lines().map_while(Result::ok).collect()
+        let mut out = String::new();
+        let _ = GzDecoder::new(file).read_to_string(&mut out);
+        out
     }
 
     fn build_engine_for_mask(&self, mask: u8) -> Engine {
         let mut filter_set = FilterSet::new(false);
         for fname in Self::bucket_files(mask) {
-            let lines = Self::load_gzip_lines(&self.baseline_dir.join(fname));
-            if !lines.is_empty() {
-                filter_set.add_filters(&lines, ParseOptions::default());
+            let text = Self::load_gzip_text(&self.baseline_dir.join(fname));
+            if !text.is_empty() {
+                filter_set.add_filter_list(text, ParseOptions::default());
             }
         }
         Engine::new_with_filter_set(filter_set)
@@ -264,12 +265,12 @@ impl AdBlockEngine {
         {
             let guard = self.engines_by_mask.read().unwrap();
             if let Some(engine) = guard.get(&mask) {
-                return engine.check_network_request(&req).matched;
+                return engine.check_network_request(&req).should_block();
             }
         }
 
         let engine = self.build_engine_for_mask(mask);
-        let matched = engine.check_network_request(&req).matched;
+        let matched = engine.check_network_request(&req).should_block();
         self.engines_by_mask.write().unwrap().insert(mask, engine);
         matched
     }

@@ -565,9 +565,7 @@ pub struct SpeechVoiceEntry {
 }
 
 pub fn windows_speech_voices_for_locale(primary_lang: &str) -> Vec<SpeechVoiceEntry> {
-    let lower = primary_lang.to_ascii_lowercase();
-    let mut voices = Vec::new();
-    let mut push_voice = |name: &str, lang: &str, is_default: bool| {
+    fn push_voice(voices: &mut Vec<SpeechVoiceEntry>, name: &str, lang: &str, is_default: bool) {
         voices.push(SpeechVoiceEntry {
             name: name.to_string(),
             voice_uri: name.to_string(),
@@ -575,37 +573,40 @@ pub fn windows_speech_voices_for_locale(primary_lang: &str) -> Vec<SpeechVoiceEn
             local_service: true,
             is_default,
         });
-    };
+    }
+
+    let lower = primary_lang.to_ascii_lowercase();
+    let mut voices = Vec::new();
 
     if lower.starts_with("zh-tw") || lower.starts_with("zh-hk") {
-        push_voice("Microsoft Hanhan - Chinese (Traditional, Taiwan)", "zh-TW", true);
-        push_voice("Microsoft Yating - Chinese (Traditional, Taiwan)", "zh-TW", false);
-        push_voice("Microsoft Zhiwei - Chinese (Traditional, Taiwan)", "zh-TW", false);
+        push_voice(&mut voices, "Microsoft Hanhan - Chinese (Traditional, Taiwan)", "zh-TW", true);
+        push_voice(&mut voices, "Microsoft Yating - Chinese (Traditional, Taiwan)", "zh-TW", false);
+        push_voice(&mut voices, "Microsoft Zhiwei - Chinese (Traditional, Taiwan)", "zh-TW", false);
     } else if lower.starts_with("zh") {
-        push_voice("Microsoft Huihui - Chinese (Simplified, PRC)", "zh-CN", true);
-        push_voice("Microsoft Kangkang - Chinese (Simplified, PRC)", "zh-CN", false);
-        push_voice("Microsoft Yaoyao - Chinese (Simplified, PRC)", "zh-CN", false);
+        push_voice(&mut voices, "Microsoft Huihui - Chinese (Simplified, PRC)", "zh-CN", true);
+        push_voice(&mut voices, "Microsoft Kangkang - Chinese (Simplified, PRC)", "zh-CN", false);
+        push_voice(&mut voices, "Microsoft Yaoyao - Chinese (Simplified, PRC)", "zh-CN", false);
     } else if lower.starts_with("ja") {
-        push_voice("Microsoft Haruka - Japanese (Japan)", "ja-JP", true);
-        push_voice("Microsoft Ichiro - Japanese (Japan)", "ja-JP", false);
-        push_voice("Microsoft Ayumi - Japanese (Japan)", "ja-JP", false);
+        push_voice(&mut voices, "Microsoft Haruka - Japanese (Japan)", "ja-JP", true);
+        push_voice(&mut voices, "Microsoft Ichiro - Japanese (Japan)", "ja-JP", false);
+        push_voice(&mut voices, "Microsoft Ayumi - Japanese (Japan)", "ja-JP", false);
     } else if lower.starts_with("ko") {
-        push_voice("Microsoft Heami - Korean (Korea)", "ko-KR", true);
+        push_voice(&mut voices, "Microsoft Heami - Korean (Korea)", "ko-KR", true);
     } else if lower.starts_with("de") {
-        push_voice("Microsoft Hedda - German (Germany)", "de-DE", true);
-        push_voice("Microsoft Stefan - German (Germany)", "de-DE", false);
+        push_voice(&mut voices, "Microsoft Hedda - German (Germany)", "de-DE", true);
+        push_voice(&mut voices, "Microsoft Stefan - German (Germany)", "de-DE", false);
     } else if lower.starts_with("fr") {
-        push_voice("Microsoft Hortense - French (France)", "fr-FR", true);
-        push_voice("Microsoft Paul - French (France)", "fr-FR", false);
+        push_voice(&mut voices, "Microsoft Hortense - French (France)", "fr-FR", true);
+        push_voice(&mut voices, "Microsoft Paul - French (France)", "fr-FR", false);
     } else if lower.starts_with("en-gb") {
-        push_voice("Microsoft Hazel - English (United Kingdom)", "en-GB", true);
-        push_voice("Microsoft George - English (United Kingdom)", "en-GB", false);
+        push_voice(&mut voices, "Microsoft Hazel - English (United Kingdom)", "en-GB", true);
+        push_voice(&mut voices, "Microsoft George - English (United Kingdom)", "en-GB", false);
     }
 
     let en_is_default = voices.is_empty();
-    push_voice("Microsoft David - English (United States)", "en-US", en_is_default);
-    push_voice("Microsoft Mark - English (United States)", "en-US", false);
-    push_voice("Microsoft Zira - English (United States)", "en-US", false);
+    push_voice(&mut voices, "Microsoft David - English (United States)", "en-US", en_is_default);
+    push_voice(&mut voices, "Microsoft Mark - English (United States)", "en-US", false);
+    push_voice(&mut voices, "Microsoft Zira - English (United States)", "en-US", false);
     voices
 }
 
