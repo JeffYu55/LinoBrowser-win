@@ -13,6 +13,15 @@ test("shellReducer switches spaces, freezes/unfreezes tabs, updates space env, a
   state = shellReducer(state, { type: "activateTab", tabId: initialTabId });
   assert.equal(state.tabs[0].isFrozen, false);
 
+  state = shellReducer(state, {
+    type: "updateTabMeta",
+    tabId: initialTabId,
+    title: "Updated Title",
+    url: "https://example.com",
+  });
+  assert.equal(state.tabs[0].title, "Updated Title");
+  assert.equal(state.tabs[0].url, "https://example.com");
+
   const space = state.spaces[0];
   state = shellReducer(state, {
     type: "updateSpaceEnv",

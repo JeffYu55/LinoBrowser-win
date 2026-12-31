@@ -112,16 +112,21 @@ export type SpaceHotEvent =
 
 export interface LinoNativeBridge {
   navigate(tabId: string, url: string): void;
-  createTab(spaceId: string, url?: string): void;
+  createTab(spaceId: string, url?: string, tabId?: string): void;
   closeTab(tabId: string): void;
   activateTab(tabId: string): void;
   freezeTab(tabId: string): void;
   switchSpace(spaceId: string): void;
-  updateSpaceEnv(spaceId: string, env: SpaceEnvironmentView): void;
+  updateSpaceEnv(spaceId: string, env: SpaceEnvironmentView | string): void;
   createSpace?(name: string, emoji: string, ephemeral: boolean, devicePresetId: string): string;
   deleteSpace?(spaceId: string, purgeProfile?: boolean): boolean;
   rotateFpSeed?(): string;
-  windowAction(action: "minimize" | "maximize" | "close"): void;
+  windowAction(action: "minimize" | "maximize" | "close" | "drag"): void;
+  setContentBounds?(x: number, y: number, width: number, height: number): void;
+  setOverlayOpen?(open: boolean): void;
+  goBack?(): void;
+  goForward?(): void;
+  reload?(): void;
 }
 
 declare global {

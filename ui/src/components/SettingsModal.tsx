@@ -47,7 +47,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const patchEnv = (partial: Partial<SpaceEnvironmentView>) => {
     const next = { ...activeSpace.env, ...partial };
     onUpdateSpaceEnv(activeSpace.id, next);
-    window.linoHost?.updateSpaceEnv(activeSpace.id, next);
+    window.linoHost?.updateSpaceEnv(activeSpace.id, JSON.stringify(next));
   };
 
   return (

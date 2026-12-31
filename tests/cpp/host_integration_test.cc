@@ -279,24 +279,54 @@ int main() {
     lino::UiSchemeResolver resolver(ui_root);
     auto escaped = resolver.ResolveAssetPath("/../../etc/passwd");
     assert(escaped.filename() == "index.html");
-    assert(lino::UiSchemeResolver::MimeTypeForExtension(".js") == "application/javascript; charset=utf-8");
+    assert(lino::UiSchemeResolver::MimeTypeForExtension(".html") == "text/html");
+    assert(lino::UiSchemeResolver::MimeTypeForExtension(".js") == "application/javascript");
+    assert(lino::UiSchemeResolver::MimeTypeForExtension(".css") == "text/css");
+    assert(lino::UiSchemeResolver::CharsetForExtension(".html") == "utf-8");
+    assert(lino::UiSchemeResolver::CharsetForExtension(".png").empty());
 
     bool switched = false;
+    bool overlay_toggled = false;
+    int bounds_w = 0;
     lino::HostBridgeActions actions;
     actions.switch_space = [&](const std::string&) { switched = true; };
+    actions.set_overlay_open = [&](bool open) { overlay_toggled = open; };
+    actions.set_content_bounds = [&](int, int, int w, int) { bounds_w = w; };
     lino::JsHostBindingHandler v8(actions);
     CefRefPtr<CefV8Value> ret;
     CefString exc;
     assert(v8.Execute("switchSpace", nullptr, {CefV8Value::CreateString("space-a")}, ret, exc));
     assert(switched);
+    assert(v8.Execute("setOverlayOpen", nullptr, {CefV8Value::CreateBool(true)}, ret, exc));
+    assert(overlay_toggled);
+    assert(v8.Execute("setContentBounds", nullptr,
+                      {CefV8Value::CreateInt(256), CefV8Value::CreateInt(32),
+                       CefV8Value::CreateInt(1100), CefV8Value::CreateInt(820)}, ret, exc));
+    assert(bounds_w == 1100);
     assert(v8.Execute("parseProxySubscription", nullptr, {CefV8Value::CreateString("vless://...")}, ret, exc));
     assert(v8.Execute("parseUserscriptMeta", nullptr, {CefV8Value::CreateString("// ==UserScript==\n// ==/UserScript==")}, ret, exc));
     assert(v8.Execute("importBookmarksHtml", nullptr, {CefV8Value::CreateString("<A HREF=\"https://thelino.org\">L</A>")}, ret, exc));
     assert(v8.Execute("importPasswordsCsv", nullptr, {CefV8Value::CreateString("url,username,password\nhttps://github.com,a,b")}, ret, exc));
     assert(v8.Execute("rotateFpSeed", nullptr, {}, ret, exc));
-    assert(v8.Execute("createSpace", nullptr, {CefV8Value::CreateString("Hot"), CefV8Value::CreateString("⚡"), CefV8Value::CreateString("false"), CefV8Value::CreateString("win11-rtx4060-16c")}, ret, exc));
-    assert(v8.Execute("deleteSpace", nullptr, {CefV8Value::CreateString("space-a"), CefV8Value::CreateString("true")}, ret, exc));
-    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler (incl. hot createSpace/deleteSpace)\n";
+    assert(v8.Execute("createSpace", nullptr, {CefV8Value::CreateString("Hot"), CefV8Value::CreateString("⚡"), CefV8Value::CreateBool(false), CefV8Value::CreateString("win11-rtx4060-16c")}, ret, exc));
+    assert(v8.Execute("deleteSpace", nullptr, {CefV8Value::CreateString("space-a"), CefV8Value::CreateBool(true)}, ret, exc));
+
+    // Verify LinoCefApp exposes RenderProcessHandler and LinoCefClient dispatches IPC host actions
+    lino::LinoCefApp app;
+    assert(app.GetRenderProcessHandler() != nullptr);
+    std::string ipc_action;
+    lino::ClientCallbacks ipc_cbs;
+    ipc_cbs.on_host_action = [&](const std::string& act, const std::vector<std::string>&) {
+      ipc_action = act;
+    };
+    lino::LinoCefClient ui_client("__ui__", "{}", "en-US", false, false, ipc_cbs);
+    auto msg = CefProcessMessage::Create(lino::kHostActionMessageName);
+    msg->GetArgumentList()->SetString(0, "createTab");
+    msg->GetArgumentList()->SetString(1, "space-a");
+    msg->GetArgumentList()->SetString(2, "https://thelino.org");
+    assert(ui_client.OnProcessMessageReceived(nullptr, nullptr, PID_RENDERER, msg));
+    assert(ipc_action == "createTab");
+    std::cout << "[PASS] ChromeExtensionHost + UiSchemeResolver + JsHostBindingHandler + IPC (incl. hot createSpace/deleteSpace)\n";
   }
 
   fs::remove_all(tmp_root);

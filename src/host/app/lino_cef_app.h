@@ -16,8 +16,20 @@ class LinoBrowserProcessHandler : public CefBrowserProcessHandler {
   IMPLEMENT_REFCOUNTING(LinoBrowserProcessHandler);
 };
 
-/// Main CEF Chrome-Runtime application handler enforcing privacy command-line flags
-/// and registering the internal `lino://` UI scheme.
+class LinoRenderProcessHandler : public CefRenderProcessHandler {
+ public:
+  void OnContextCreated(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefV8Context> context) override;
+
+ private:
+  IMPLEMENT_REFCOUNTING(LinoRenderProcessHandler);
+};
+
+/// Main CEF application handler enforcing privacy command-line flags,
+/// registering the internal `lino://` UI scheme, and injecting `window.linoHost`
+/// exclusively into the internal `lino://ui/` shell renderer context.
 class LinoCefApp : public CefApp {
  public:
   explicit LinoCefApp(std::function<void()> on_context_initialized = nullptr);
@@ -29,9 +41,11 @@ class LinoCefApp : public CefApp {
   void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) override;
 
   CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override;
+  CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override;
 
  private:
   CefRefPtr<LinoBrowserProcessHandler> browser_process_handler_;
+  CefRefPtr<LinoRenderProcessHandler> render_process_handler_;
   IMPLEMENT_REFCOUNTING(LinoCefApp);
 };
 

@@ -38,6 +38,17 @@ void TabLifecycleManager::DiscardTab(const std::string& tab_id) {
   it->second.state = TabFreezeState::Discarded;
 }
 
+bool TabLifecycleManager::CloseTab(const std::string& tab_id) {
+  auto it = tabs_.find(tab_id);
+  if (it == tabs_.end()) return false;
+  if (it->second.browser) {
+    it->second.browser->GetHost()->CloseBrowser(true);
+    it->second.browser = nullptr;
+  }
+  tabs_.erase(it);
+  return true;
+}
+
 size_t TabLifecycleManager::CloseAllTabsInSpace(const std::string& space_id) {
   size_t closed = 0;
   for (auto it = tabs_.begin(); it != tabs_.end();) {
@@ -74,6 +85,50 @@ void TabLifecycleManager::SweepIdleTabs(
       FreezeTab(id);
     }
   }
+}
+
+ManagedTab* TabLifecycleManager::FindTab(const std::string& tab_id) {
+  auto it = tabs_.find(tab_id);
+  return it != tabs_.end() ? &it->second : nullptr;
+}
+
+ManagedTab* TabLifecycleManager::FindTabByBrowserId(int browser_id) {
+  for (auto& [_, tab] : tabs_) {
+    if (tab.browser && tab.browser->GetIdentifier() == browser_id) {
+      return &tab;
+    }
+  }
+  return nullptr;
+}
+
+void TabLifecycleManager::AttachBrowser(const std::string& tab_id, CefRefPtr<CefBrowser> browser) {
+  auto it = tabs_.find(tab_id);
+  if (it != tabs_.end()) {
+    it->second.browser = std::move(browser);
+  }
+}
+
+void TabLifecycleManager::DetachBrowser(int browser_id) {
+  for (auto& [_, tab] : tabs_) {
+    if (tab.browser && tab.browser->GetIdentifier() == browser_id) {
+      tab.browser = nullptr;
+    }
+  }
+}
+
+std::string TabLifecycleManager::FirstTabInSpace(const std::string& space_id) const {
+  for (const auto& [id, tab] : tabs_) {
+    if (tab.space_id == space_id) return id;
+  }
+  return "";
+}
+
+std::vector<CefRefPtr<CefBrowser>> TabLifecycleManager::AllLiveBrowsers() const {
+  std::vector<CefRefPtr<CefBrowser>> out;
+  for (const auto& [_, tab] : tabs_) {
+    if (tab.browser) out.push_back(tab.browser);
+  }
+  return out;
 }
 
 TabFreezeState TabLifecycleManager::StateOf(const std::string& tab_id) const {

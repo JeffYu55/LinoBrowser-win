@@ -71,6 +71,13 @@ CefResourceRequestHandler::ReturnValue LinoResourceRequestHandler::OnBeforeResou
   if (!request) return RV_CONTINUE;
 
   const std::string req_url = ToStdString(request->GetURL());
+  if (req_url.rfind("lino://", 0) == 0 ||
+      req_url.rfind("chrome://", 0) == 0 ||
+      req_url.rfind("devtools://", 0) == 0 ||
+      req_url.rfind("about:", 0) == 0 ||
+      req_url.rfind("data:", 0) == 0) {
+    return RV_CONTINUE;
+  }
   const std::string first_party = ToStdString(request->GetFirstPartyForCookies());
   const char* rtype = ResourceTypeName(static_cast<int>(request->GetResourceType()));
 

@@ -89,10 +89,39 @@ struct CefRequestContext : CefBaseRefCounted {
   }
 };
 
+struct CefListValue : CefBaseRefCounted {
+  std::vector<CefString> items;
+  size_t GetSize() const { return items.size(); }
+  CefString GetString(size_t index) const {
+    return index < items.size() ? items[index] : CefString();
+  }
+  bool SetString(size_t index, const CefString& value) {
+    if (index >= items.size()) items.resize(index + 1);
+    items[index] = value;
+    return true;
+  }
+};
+
+struct CefProcessMessage : CefBaseRefCounted {
+  CefString name;
+  CefRefPtr<CefListValue> args = std::make_shared<CefListValue>();
+  CefString GetName() const { return name; }
+  CefRefPtr<CefListValue> GetArgumentList() const { return args; }
+  static CefRefPtr<CefProcessMessage> Create(const CefString& msg_name) {
+    auto m = std::make_shared<CefProcessMessage>();
+    m->name = msg_name;
+    return m;
+  }
+};
+
+enum CefProcessId { PID_BROWSER = 0, PID_RENDERER = 1 };
+
 struct CefFrame : CefBaseRefCounted {
   bool IsMain() const { return true; }
   CefString GetURL() const { return ""; }
   void ExecuteJavaScript(const CefString&, const CefString&, int) {}
+  void LoadURL(const CefString&) {}
+  void SendProcessMessage(CefProcessId, CefRefPtr<CefProcessMessage>) {}
 };
 
 struct CefBrowserHost : CefBaseRefCounted {
@@ -235,13 +264,68 @@ struct CefClient : CefBaseRefCounted {
   virtual CefRefPtr<CefRequestHandler> GetRequestHandler() { return nullptr; }
   virtual CefRefPtr<CefJSDialogHandler> GetJSDialogHandler() { return nullptr; }
   virtual CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() { return nullptr; }
+  virtual bool OnProcessMessageReceived(
+      CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefProcessId, CefRefPtr<CefProcessMessage>) {
+    return false;
+  }
 };
 
+enum cef_v8_propertyattribute_t { V8_PROPERTY_ATTRIBUTE_NONE = 0 };
+
+struct CefV8Handler;
+
 struct CefV8Value : CefBaseRefCounted {
-  bool IsString() const { return true; }
-  CefString GetStringValue() const { return ""; }
-  static CefRefPtr<CefV8Value> CreateBool(bool) { return std::make_shared<CefV8Value>(); }
-  static CefRefPtr<CefV8Value> CreateString(const CefString&) { return std::make_shared<CefV8Value>(); }
+  enum class Kind { String, Bool, Int, Double, Object };
+  Kind kind = Kind::String;
+  CefString str_val;
+  bool bool_val = false;
+  int int_val = 0;
+  double double_val = 0.0;
+
+  bool IsString() const { return kind == Kind::String; }
+  bool IsBool() const { return kind == Kind::Bool; }
+  bool IsInt() const { return kind == Kind::Int; }
+  bool IsUInt() const { return false; }
+  bool IsDouble() const { return kind == Kind::Double; }
+  CefString GetStringValue() const { return str_val; }
+  bool GetBoolValue() const { return bool_val; }
+  int GetIntValue() const { return int_val; }
+  uint32_t GetUIntValue() const { return static_cast<uint32_t>(int_val); }
+  double GetDoubleValue() const { return double_val; }
+  bool SetValue(const CefString&, CefRefPtr<CefV8Value>, cef_v8_propertyattribute_t) { return true; }
+
+  static CefRefPtr<CefV8Value> CreateBool(bool v) {
+    auto out = std::make_shared<CefV8Value>();
+    out->kind = Kind::Bool;
+    out->bool_val = v;
+    return out;
+  }
+  static CefRefPtr<CefV8Value> CreateString(const CefString& s) {
+    auto out = std::make_shared<CefV8Value>();
+    out->kind = Kind::String;
+    out->str_val = s;
+    return out;
+  }
+  static CefRefPtr<CefV8Value> CreateInt(int v) {
+    auto out = std::make_shared<CefV8Value>();
+    out->kind = Kind::Int;
+    out->int_val = v;
+    return out;
+  }
+  static CefRefPtr<CefV8Value> CreateObject(void*, void*) {
+    auto out = std::make_shared<CefV8Value>();
+    out->kind = Kind::Object;
+    return out;
+  }
+  static CefRefPtr<CefV8Value> CreateFunction(const CefString&, CefRefPtr<CefV8Handler>) {
+    auto out = std::make_shared<CefV8Value>();
+    out->kind = Kind::Object;
+    return out;
+  }
+};
+
+struct CefV8Context : CefBaseRefCounted {
+  CefRefPtr<CefV8Value> GetGlobal() { return CefV8Value::CreateObject(nullptr, nullptr); }
 };
 
 using CefV8ValueList = std::vector<CefRefPtr<CefV8Value>>;
@@ -256,8 +340,14 @@ struct CefBrowserProcessHandler : CefBaseRefCounted {
   virtual void OnContextInitialized() {}
 };
 
+struct CefRenderProcessHandler : CefBaseRefCounted {
+  virtual void OnContextCreated(
+      CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefV8Context>) {}
+};
+
 struct CefApp : CefBaseRefCounted {
   virtual void OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLine>) {}
   virtual void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar>) {}
   virtual CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() { return nullptr; }
+  virtual CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() { return nullptr; }
 };

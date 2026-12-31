@@ -4,6 +4,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "cef_compat.h"
 #include "network/lino_resource_handler.h"
@@ -22,7 +23,9 @@ struct ClientCallbacks {
   std::function<void(int browser_id, const std::string& title)> on_title_changed;
   std::function<void(int browser_id, const std::string& url)> on_url_changed;
   std::function<void(const std::string& shortcut)> on_global_shortcut;
+  std::function<void(CefRefPtr<CefBrowser> browser)> on_after_created;
   std::function<void(int browser_id)> on_browser_closed;
+  std::function<void(const std::string& action, const std::vector<std::string>& args)> on_host_action;
 };
 
 /// Space-scoped CEF Client handling tab popups, AdBlock/Privacy resource interception,
@@ -56,8 +59,14 @@ class LinoCefClient : public CefClient,
   CefRefPtr<CefJSDialogHandler> GetJSDialogHandler() override { return this; }
   CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
 #endif
+  bool OnProcessMessageReceived(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      CefProcessId source_process,
+      CefRefPtr<CefProcessMessage> message) override;
 
   // CefLifeSpanHandler
+  void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool OnBeforePopup(
       CefRefPtr<CefBrowser> browser,
       CefRefPtr<CefFrame> frame,

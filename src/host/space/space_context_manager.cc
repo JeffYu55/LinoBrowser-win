@@ -71,7 +71,10 @@ CefRefPtr<CefRequestContext> SpaceContextManager::GetOrCreateSpaceContext(
     runtime.profile_dir = spaces_root_dir_ / space_id;
     std::error_code ec;
     std::filesystem::create_directories(runtime.profile_dir, ec);
-    SetCefStringField(settings.cache_path, runtime.profile_dir.string());
+    const auto u8_dir = runtime.profile_dir.u8string();
+    SetCefStringField(
+        settings.cache_path,
+        std::string(reinterpret_cast<const char*>(u8_dir.data()), u8_dir.size()));
     settings.persist_session_cookies = 1;
   } else {
     SetCefStringField(settings.cache_path, "");

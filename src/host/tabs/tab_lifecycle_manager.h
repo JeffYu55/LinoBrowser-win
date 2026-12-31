@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "cef_compat.h"
 
@@ -33,9 +34,17 @@ class TabLifecycleManager {
   void ActivateTab(const std::string& tab_id);
   void FreezeTab(const std::string& tab_id);
   void DiscardTab(const std::string& tab_id);
+  bool CloseTab(const std::string& tab_id);
   size_t CloseAllTabsInSpace(const std::string& space_id);
   size_t TabCountInSpace(const std::string& space_id) const;
   void SweepIdleTabs(std::chrono::seconds normal_idle_limit, std::chrono::seconds pinned_idle_limit);
+
+  ManagedTab* FindTab(const std::string& tab_id);
+  ManagedTab* FindTabByBrowserId(int browser_id);
+  void AttachBrowser(const std::string& tab_id, CefRefPtr<CefBrowser> browser);
+  void DetachBrowser(int browser_id);
+  std::string FirstTabInSpace(const std::string& space_id) const;
+  std::vector<CefRefPtr<CefBrowser>> AllLiveBrowsers() const;
 
   TabFreezeState StateOf(const std::string& tab_id) const;
 

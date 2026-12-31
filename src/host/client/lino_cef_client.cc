@@ -1,5 +1,7 @@
 #include "client/lino_cef_client.h"
 
+#include "bridge/js_host_binding.h"
+
 namespace lino {
 
 LinoCefClient::LinoCefClient(
@@ -19,6 +21,34 @@ LinoCefClient::LinoCefClient(
 void LinoCefClient::SetCosmeticScripts(std::string extended_css_js, std::string mark_js) {
   extended_css_js_ = std::move(extended_css_js);
   mark_js_ = std::move(mark_js);
+}
+
+bool LinoCefClient::OnProcessMessageReceived(
+    CefRefPtr<CefBrowser> /*browser*/,
+    CefRefPtr<CefFrame> /*frame*/,
+    CefProcessId /*source_process*/,
+    CefRefPtr<CefProcessMessage> message) {
+  if (!message || ToStdString(message->GetName()) != kHostActionMessageName) {
+    return false;
+  }
+  auto list = message->GetArgumentList();
+  if (!list || list->GetSize() == 0 || !callbacks_.on_host_action) {
+    return false;
+  }
+  const std::string action = ToStdString(list->GetString(0));
+  std::vector<std::string> args;
+  args.reserve(list->GetSize() - 1);
+  for (size_t i = 1; i < list->GetSize(); ++i) {
+    args.push_back(ToStdString(list->GetString(i)));
+  }
+  callbacks_.on_host_action(action, args);
+  return true;
+}
+
+void LinoCefClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
+  if (browser && callbacks_.on_after_created) {
+    callbacks_.on_after_created(std::move(browser));
+  }
 }
 
 bool LinoCefClient::OnBeforePopup(
@@ -86,6 +116,9 @@ CefRefPtr<CefResourceRequestHandler> LinoCefClient::GetResourceRequestHandler(
     bool /*is_download*/,
     const CefString& /*request_initiator*/,
     bool& /*disable_default_handling*/) {
+  if (space_id_ == "__ui__") {
+    return nullptr;
+  }
   return MakeCefObject<LinoResourceRequestHandler>(
       privacy_settings_json_, accept_language_, enable_gpc_, strip_link_trackers_);
 }

@@ -5,6 +5,7 @@ export type ShellAction =
   | { type: "activateTab"; tabId: string }
   | { type: "openTab"; tab: TabItem }
   | { type: "closeTab"; tabId: string }
+  | { type: "updateTabMeta"; tabId: string; title?: string; url?: string }
   | { type: "setTabFrozen"; tabId: string; frozen: boolean }
   | { type: "toggleSplit"; tabId: string | null }
   | { type: "toggleSidebar" }
@@ -155,6 +156,19 @@ export function shellReducer(state: BrowserShellState, action: ShellAction): Bro
         splitTabId: state.splitTabId === action.tabId ? null : state.splitTabId,
       };
     }
+    case "updateTabMeta":
+      return {
+        ...state,
+        tabs: state.tabs.map((t) =>
+          t.id === action.tabId
+            ? {
+                ...t,
+                title: action.title !== undefined && action.title.length > 0 ? action.title : t.title,
+                url: action.url !== undefined && action.url.length > 0 ? action.url : t.url,
+              }
+            : t
+        ),
+      };
     case "setTabFrozen":
       return {
         ...state,

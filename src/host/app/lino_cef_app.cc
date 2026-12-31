@@ -1,5 +1,7 @@
 #include "app/lino_cef_app.h"
 
+#include "bridge/js_host_binding.h"
+
 namespace lino {
 
 LinoBrowserProcessHandler::LinoBrowserProcessHandler(std::function<void()> on_context_initialized)
@@ -11,9 +13,24 @@ void LinoBrowserProcessHandler::OnContextInitialized() {
   }
 }
 
+void LinoRenderProcessHandler::OnContextCreated(
+    CefRefPtr<CefBrowser> /*browser*/,
+    CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefV8Context> context) {
+  if (!frame || !context || !frame->IsMain()) return;
+  const std::string url = ToStdString(frame->GetURL());
+  // Security & anti-detect guarantee: expose window.linoHost ONLY to internal lino://ui/ shell.
+  if (url.rfind("lino://ui/", 0) != 0 && url != "lino://ui") {
+    return;
+  }
+  auto handler = MakeCefObject<JsHostBindingHandler>(frame);
+  RegisterLinoHostOnWindow(context, handler);
+}
+
 LinoCefApp::LinoCefApp(std::function<void()> on_context_initialized)
     : browser_process_handler_(
-          MakeCefObject<LinoBrowserProcessHandler>(std::move(on_context_initialized))) {}
+          MakeCefObject<LinoBrowserProcessHandler>(std::move(on_context_initialized))),
+      render_process_handler_(MakeCefObject<LinoRenderProcessHandler>()) {}
 
 void LinoCefApp::OnBeforeCommandLineProcessing(
     const CefString& /*process_type*/,
@@ -45,6 +62,10 @@ void LinoCefApp::OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar
 
 CefRefPtr<CefBrowserProcessHandler> LinoCefApp::GetBrowserProcessHandler() {
   return browser_process_handler_;
+}
+
+CefRefPtr<CefRenderProcessHandler> LinoCefApp::GetRenderProcessHandler() {
+  return render_process_handler_;
 }
 
 }  // namespace lino
